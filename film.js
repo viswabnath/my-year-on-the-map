@@ -222,7 +222,7 @@ export class Film {
     text(c, W / 2, 1880, 'Imagery: NASA Blue Marble, FreeTiler   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
   }
   watermark(c) { // OneMark, faded, on every frame just above the map credits
-    if (!logo) return; const w = 440, h = w * logo.height / logo.width; c.globalAlpha = .6; c.drawImage(logo, (W - w) / 2, 1854 - h, w, h); c.globalAlpha = 1;
+    if (!logo) return; const w = 280, h = w * logo.height / logo.width; c.globalAlpha = .6; c.drawImage(logo, (W - w) / 2, 1854 - h, w, h); c.globalAlpha = 1;
   }
   closing(c, f, oe, X) {
     const { NF, O, o, T } = this, at = (q, d) => ease((f - (NF - O) - O * q) / d); text(c, 72, 270, o.dates || !o.year ? `${T.length} trips${o.year ? ' in ' + o.year : ''}` : o.title + ' ' + o.year, fitSize(c, o.title + ' ' + o.year, 56, 940), { a: oe }); const x = count(c, 64, 410, nf(this.sum.at(-1)), 160, oe); text(c, x + 18, 410, 'km', 64, { a: oe });
