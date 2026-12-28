@@ -89,6 +89,8 @@ function dropJumps(D) {
 }
 const local = (t, off) => new Date((t + off * 60) * 1000);
 export const years = D => { const c = {}; for (const q of D.pts) { const y = local(q[0], D.off).getUTCFullYear(); c[y] = (c[y] || 0) + 1; } return Object.keys(c).filter(y => c[y] > 20).map(Number).sort((a, b) => b - a); };
+// Y is newest first. In January people are making a recap of the year that just ended.
+export const defaultYear = (Y, now = new Date()) => now.getMonth() === 0 && Y[0] === now.getFullYear() && Y.includes(Y[0] - 1) ? Y[0] - 1 : Y[0];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function dateText(t, off) { const d = local(t, off); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; }
 export function rangeText(a, b, off) {

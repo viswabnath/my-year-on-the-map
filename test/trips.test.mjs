@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readTimeline, years, homes, findTrips, legs, hv } from '../trips.js';
+import { readTimeline, years, homes, findTrips, legs, hv, defaultYear } from '../trips.js';
 import { places, AT, HOUR, DAY, START, story, android, iphone, takeout, records } from '../fixtures/make.mjs';
 
 const run = (files, year = 2025) => {
@@ -127,4 +127,13 @@ test('a same-day flight there and back is kept', () => {
 test('a quick road trip there and back is kept', () => {
   const r = run(android(story().stay(48).move([17.6, 79.2], .9).move(AT.home, .9).stay(48)));
   assert.equal(r.trips.length, 1);
+});
+
+test('in January the year just ended is selected', () => {
+  const jan = new Date(2027, 0, 5);
+  assert.equal(defaultYear([2027, 2026, 2025], jan), 2026);
+  assert.equal(defaultYear([2027], jan), 2027); // nothing older in the file
+  assert.equal(defaultYear([2026, 2025], jan), 2026); // no new-year data yet
+  assert.equal(defaultYear([2027, 2026], new Date(2027, 1, 1)), 2027); // February onwards
+  assert.equal(defaultYear([2026, 2025], new Date(2026, 11, 28)), 2026);
 });

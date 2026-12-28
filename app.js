@@ -1,4 +1,4 @@
-import { readTimeline, years, homes, findTrips, handTrip, Places, rangeText, modeText } from './trips.js';
+import { readTimeline, years, defaultYear, homes, findTrips, handTrip, Places, rangeText, modeText } from './trips.js';
 import { Film, makeVideo, palette, W, H, FPS } from './film.js';
 const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { D: null, places: null, homeList: [], home: null, trips: [], hand: false, film: null, f: 0, on: false, job: 0, sample: true, blob: null, off: 0 };
@@ -45,7 +45,7 @@ async function open(files) {
   fail(''); if (!files.length) return; $('pick').textContent = 'Reading'; await new Promise(r => setTimeout(r, 30));
   try {
     const J = []; for (const f of files) J.push(JSON.parse(await f.text())); const D = readTimeline(J), Y = years(D); if (!Y.length) throw new Error('empty');
-    S.places = await placesReady; S.D = D; S.off = D.off; S.hand = false; S.sample = false; $('year').replaceChildren(...Y.map(y => new Option(y, y))); editor(); setYear();
+    S.places = await placesReady; S.D = D; S.off = D.off; S.hand = false; S.sample = false; $('year').replaceChildren(...Y.map(y => new Option(y, y))); $('year').value = defaultYear(Y); editor(); setYear();
   } catch (e) { console.warn(e); fail(e.message === 'format' ? "This file isn't a Google Timeline export. Look for Timeline.json on Android or location-history.json on iPhone." : e.message === 'empty' ? 'This Timeline file is empty. Timeline may have been switched off on that phone. You can type your trips instead.' : e instanceof SyntaxError ? "This file couldn't be read. It may be incomplete, so try exporting it again." : 'Something went wrong while reading this file. Please try again, or type your trips instead.'); }
   $('pick').textContent = 'Choose file'; $('file').value = '';
 }
@@ -57,7 +57,7 @@ $('year').onchange = () => S.hand ? later() : setYear(); $('home').onchange = fi
 $('again').onclick = () => location.reload();
 
 /* ---------- typing trips by hand ---------- */
-$('hand').onclick = async () => { S.places = await placesReady; S.hand = true; S.sample = false; S.trips = []; S.home = null; const y = new Date().getFullYear(); $('year').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => new Option(y - i, y - i))); fail(''); editor(); list(); build(); $('hq').focus({ preventScroll: true }); };
+$('hand').onclick = async () => { S.places = await placesReady; S.hand = true; S.sample = false; S.trips = []; S.home = null; const y = new Date().getFullYear(), Y = [0, 1, 2, 3, 4, 5].map(i => y - i); $('year').replaceChildren(...Y.map(v => new Option(v, v))); $('year').value = defaultYear(Y); fail(''); editor(); list(); build(); $('hq').focus({ preventScroll: true }); };
 function suggest(inp, ul, pick) {
   const draw = () => { const L = S.places ? S.places.search(inp.value) : []; ul.replaceChildren(...L.map(q => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = q.n + ', ' + (country(q.c)); b.onclick = () => { ul.hidden = true; pick(q); }; li.append(b); return li; })); ul.hidden = !L.length; };
   inp.oninput = draw; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ul.querySelector('button')?.click(); } if (e.key === 'Escape') ul.hidden = true; }; addEventListener('click', e => { if (!inp.parentElement.contains(e.target)) ul.hidden = true; });
