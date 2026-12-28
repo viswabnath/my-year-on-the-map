@@ -1,6 +1,10 @@
 // Draws the travel film on a canvas, one frame at a time. The same code plays the preview and makes the MP4.
 import { modesOf, legs, modeText, rangeText, dateText } from './trips.js';
 export const W = 1080, H = 1920, FPS = 30;
+/* The OneMark badge stays here in every frame. Inside x 100-980 and y 420-1440 it survives 4:5 and square crops,
+   tall phone screens, and the Reels, Stories and Status buttons and captions. Do not move it outside that box. */
+export const BADGE = { x: 694, y: 510, w: 270, h: 122 };
+let logo = null;
 const PI = Math.PI, ease = x => (x = Math.min(1, Math.max(0, x))) * x * (3 - 2 * x), lerp = (a, b, u) => a + (b - a) * u;
 export const merc = p => { const r = p[0] * PI / 180; return [(p[1] + 180) / 360, (1 - Math.asinh(Math.tan(r)) / PI) / 2]; };
 const latOf = v => Math.atan(Math.sinh(PI * (1 - 2 * v)));
@@ -141,7 +145,7 @@ export class Film {
     const wu = km => km / (40075 * Math.cos(latOf(this.home.m[1]))), MIN = wu(210);
     this.view = this.T.map(t => { const [a, b] = box(t.m), w = b[0] - a[0], h = b[1] - a[1], fit = Math.max(MIN, w * 1.6, h * 1080 / 845 * 1.2), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return fit <= wu(560) ? { mid, w: fit, wt: 0, dy: 45 } : { mid, w: Math.max(wu(430), fit * .55), wt: .82, dy: 130 }; });
     const N = Math.min(14, this.groups.length); this.rows = N > 7 ? Math.ceil(N / 2) : N; this.top = 1590 - this.rows * 60 - 26;
-    const [a, b] = box(this.T.flatMap(t => t.m)), y0 = 590, y1 = this.top - 50, EW = Math.max(MIN * 1.4, (b[0] - a[0]) * 1080 / 700, (b[1] - a[1]) * 1080 / (y1 - y0)), end = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (960 - (y0 + y1) / 2) / 1080 * EW];
+    const [a, b] = box(this.T.flatMap(t => t.m)), y0 = 660, y1 = this.top - 50, EW = Math.max(MIN * 1.4, (b[0] - a[0]) * 1080 / 700, (b[1] - a[1]) * 1080 / (y1 - y0)), end = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (960 - (y0 + y1) / 2) / 1080 * EW];
     const per = this.n.reduce((x, y) => x + y, 0) / this.T.length, sg = Math.min(14, Math.max(4, per * .27)), K = Math.ceil(sg * 3.2), g = []; let gs = 0; for (let i = -K; i <= K; i++) { g.push(Math.exp(-.5 * (i / sg) ** 2)); gs += g.at(-1); }
     const tg = []; for (let f = -K; f < this.NF + K; f++) { const [i, k] = this.state(Math.max(0, Math.min(this.NF - 1, f))); if (i < 0) tg.push([this.view[0].wt ? this.home.m[0] : lerp(this.home.m[0], this.view[0].mid[0], .6), this.view[0].wt ? this.home.m[1] : lerp(this.home.m[1], this.view[0].mid[1], .6), Math.log(this.view[0].w)]); else if (i >= this.T.length) tg.push([...end, Math.log(EW)]); else { const v = this.view[i], p = this.pos(i, k); tg.push([lerp(v.mid[0], p[0], v.wt), lerp(v.mid[1], p[1], v.wt) + v.dy / 1080 * v.w, Math.log(v.w)]); } }
     this.cam = []; for (let f = 0; f < this.NF; f++) { const s = [0, 0, 0]; for (let i = 0; i <= 2 * K; i++) for (const c of [0, 1, 2]) s[c] += tg[f + i][c] * g[i]; this.cam.push([s[0] / gs, s[1] / gs, Math.exp(s[2] / gs)]); }
@@ -161,7 +165,7 @@ export class Film {
     for (let f = this.I; f < this.NF; f += 2) { const [cx, cy, w] = this.cam[f], ppu = W / w, [z, al] = this.level(ppu); for (const q of al < 1 && z > 4 ? [z, z - 1] : [z]) { const r = this.range(cx, cy, ppu, q); for (let x = r[0]; x <= r[2]; x++) for (let y = r[1]; y <= r[3]; y++) add(q, x, y); } }
     return K;
   }
-  async ready(tell) { const K = this.keys(); await load(K, tell); drop(K); this.mosKey = []; try { this.globe = Film.globe ||= new Globe(); this.globe.prepare(this.home.m); } catch { this.globe = null; } await Promise.all([700, 500, 400].map(w => document.fonts.load(`${w} 40px Poppins`).catch(() => 0))); }
+  async ready(tell) { const K = this.keys(); await load(K, tell); drop(K); this.mosKey = []; try { this.globe = Film.globe ||= new Globe(); this.globe.prepare(this.home.m); } catch { this.globe = null; } await Promise.all([700, 500, 400].map(w => document.fonts.load(`${w} 40px Poppins`).catch(() => 0))); logo ||= await img('onemark-logo.png'); }
   fades() { // darker top and bottom, so the words stay readable; and a star field
     const s = this.shade = document.createElement('canvas'); s.width = 4; s.height = H; const c = s.getContext('2d'); for (let y = 0; y < H; y++) { c.fillStyle = `rgba(0,4,14,${.62 * Math.max(0, Math.min(1, (560 - y) / 560)) ** 1.1 + .66 * Math.max(0, Math.min(1, (y - 1330) / 590))})`; c.fillRect(0, y, 4, 1); }
     const k = this.stars = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.fillStyle = '#03050c'; x.fillRect(0, 0, W, H); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(255,255,250,${.15 + .75 * rnd() ** 1.6})`; const d = rnd() > .93 ? 2.6 : 1.4; x.fillRect(rnd() * W, rnd() * H, d, d); }
@@ -214,14 +218,19 @@ export class Film {
       const gp = NT > 40 ? 1 : NT > 12 ? 4 : 8, bw = (W - 150 - (NT - 1) * gp) / NT; for (let j = 0; j < NT; j++) { const x0 = 74 + j * (bw + gp), q = j < i ? 1 : j === i ? u : 0; c.globalAlpha = .22 * a; c.fillStyle = '#fff'; c.fillRect(x0, 1574, bw, 9); if (q) { c.globalAlpha = a; c.fillStyle = this.col[j]; c.fillRect(x0, 1574, bw * q, 9); } } c.globalAlpha = 1;
     }
     if (oe > 0) this.closing(c, f, oe, X);
-    if (oe > 0) text(c, W / 2, 1840, 'Made by OneMark · onemark.co.in', 28, { a: .85 * oe, al: 'center', w: 500 }); // closing map only
     text(c, W / 2, 1880, 'Imagery: NASA Blue Marble   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
+    this.badge(c);
+  }
+  badge(c) {
+    const { x, y, w, h } = BADGE; c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x, y, w, h, 18); c.fill();
+    if (logo) c.drawImage(logo, x + 16, y + 12, 238, 68); else text(c, x + w / 2, y + 60, 'OneMark', 44, { col: '#0a1f3f', al: 'center' });
+    text(c, x + w / 2, y + h - 14, '@onemark.digi', 26, { col: '#0a1f3f', al: 'center', w: 500 });
   }
   closing(c, f, oe, X) {
     const { NF, O, o, T } = this, at = (q, d) => ease((f - (NF - O) - O * q) / d); text(c, 72, 270, o.dates || !o.year ? `${T.length} trips${o.year ? ' in ' + o.year : ''}` : o.title + ' ' + o.year, fitSize(c, o.title + ' ' + o.year, 56, 940), { a: oe }); const x = count(c, 64, 410, nf(this.sum.at(-1)), 160, oe); text(c, x + 18, 410, 'km', 64, { a: oe });
     let mx = 74; ['Train', 'Road', 'Air', 'Boat'].filter(m => this.by[m] >= 1).forEach((m, q) => { const a = at(.3 + q * .04, 14); c.globalAlpha = a; icon(c, m, mx + 22, 468, 50, '#fff', '#10182a'); c.globalAlpha = 1; const w = Math.max(text(c, mx + 56, 464, 'By ' + m.toLowerCase(), 28, { a, w: 400 }), text(c, mx + 56, 498, nf(this.by[m]) + ' km', 34, { a })); mx += w + 94; });
     /* names on the map: the biggest first, skipping any that would touch another */
-    if (!this.put) { this.put = []; font(c, 36, 700); const B = [], cam = this.cam[NF - 1], Y = p => [(p[0] - cam[0]) * W / cam[2] + W / 2, (p[1] - cam[1]) * W / cam[2] + H / 2], hit = b => B.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]), done = new Set(); const L = [{ ...this.home, home: true }, ...this.groups.flatMap(g => T[g.J[0]].stops)]; for (const q of L) { if (done.has(q.n)) continue; done.add(q.n); const [x, y] = Y(q.m), w = c.measureText(q.n).width; for (const sd of ['r', 'l', 't', 'b']) { const b = sd === 'r' ? [x + 20, y - 22, x + 30 + w, y + 20] : sd === 'l' ? [x - 30 - w, y - 22, x - 20, y + 20] : sd === 't' ? [x - w / 2 - 4, y - 60, x + w / 2 + 4, y - 16] : [x - w / 2 - 4, y + 18, x + w / 2 + 4, y + 60]; if (b[0] > 14 && b[2] < W - 14 && b[1] > 520 && b[3] < this.top - 6 && !hit(b)) { B.push(b, [x - 12, y - 12, x + 12, y + 12]); this.put.push([q, sd]); break; } } } }
+    if (!this.put) { this.put = []; font(c, 36, 700); const B = [[BADGE.x - 8, BADGE.y - 8, BADGE.x + BADGE.w + 8, BADGE.y + BADGE.h + 8]], cam = this.cam[NF - 1], Y = p => [(p[0] - cam[0]) * W / cam[2] + W / 2, (p[1] - cam[1]) * W / cam[2] + H / 2], hit = b => B.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]), done = new Set(); const L = [{ ...this.home, home: true }, ...this.groups.flatMap(g => T[g.J[0]].stops)]; for (const q of L) { if (done.has(q.n)) continue; done.add(q.n); const [x, y] = Y(q.m), w = c.measureText(q.n).width; for (const sd of ['r', 'l', 't', 'b']) { const b = sd === 'r' ? [x + 20, y - 22, x + 30 + w, y + 20] : sd === 'l' ? [x - 30 - w, y - 22, x - 20, y + 20] : sd === 't' ? [x - w / 2 - 4, y - 60, x + w / 2 + 4, y - 16] : [x - w / 2 - 4, y + 18, x + w / 2 + 4, y + 60]; if (b[0] > 14 && b[2] < W - 14 && b[1] > 520 && b[3] < this.top - 6 && !hit(b)) { B.push(b, [x - 12, y - 12, x + 12, y + 12]); this.put.push([q, sd]); break; } } } }
     for (const [q, sd] of this.put) this.label(c, ...X(q.m), q.n, sd, oe, q.home);
     const G = this.groups.slice(0, this.groups.length > 14 ? 13 : 14), more = this.groups.length - G.length, two = G.length + (more ? 1 : 0) > 7, rows = this.rows, rh = 60, top = this.top, pw = two ? 960 : 620, px = (W - pw) / 2; c.globalAlpha = .72 * oe; c.fillStyle = '#040b1e'; c.beginPath(); c.roundRect(px, top, pw, rows * rh + 26, 14); c.fill(); c.globalAlpha = 1;
     const cwid = two ? pw / 2 : pw; [...G, ...(more ? [{ more }] : [])].forEach((g, q) => { const a = at(.14 + q * .017, 14), x0 = px + 26 + (two ? Math.floor(q / rows) * cwid : 0), xr = x0 + cwid - 50, y = top + 48 + (q % rows) * rh; if (g.more) return text(c, x0, y, `and ${g.more} more`, 28, { a, w: 500 }); const kmw = text(c, xr, y, nf(g.km) + ' km', 28, { a, al: 'right' }); c.globalAlpha = a; g.ms.slice(0, 3).reverse().forEach((m, z) => icon(c, m, xr - kmw - 24 - z * 32, y - 10, 27, '#fff', '#10182a')); c.globalAlpha = 1; const tail = g.J.length > 1 ? ' ×' + g.J.length : ''; const ns = two ? 25 : 28; font(c, ns); text(c, x0, y, short(c, g.nm, ns, cwid - 50 - kmw - 14 - Math.min(3, g.ms.length) * 32 - c.measureText(tail).width) + tail, ns, { a }); const bw = Math.min(22, (cwid - 60) / g.J.length - 3); c.globalAlpha = a; g.J.forEach((j, z) => { c.fillStyle = this.col[j]; c.fillRect(x0 + z * (bw + 4), y + 9, bw, 7); }); c.globalAlpha = 1; });
