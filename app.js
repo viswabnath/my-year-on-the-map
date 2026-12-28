@@ -55,11 +55,31 @@ function list() {
   $('list').replaceChildren(...S.trips.map((t, i) => {
     const li = document.createElement('li'), k = Object.assign(document.createElement('input'), { type: 'checkbox', checked: t.keep, id: 'k' + i }), bar = document.createElement('i'), box = document.createElement('div'), nm = Object.assign(document.createElement('input'), { value: t.name, maxLength: 40, id: 'n' + i }), sm = document.createElement('small'), md = Object.assign(document.createElement('select'), { id: 'm' + i }), km = document.createElement('span');
     k.setAttribute('aria-label', 'Include ' + t.name); nm.setAttribute('aria-label', 'Name of trip ' + (i + 1)); md.setAttribute('aria-label', 'Travel mode for ' + t.name);
-    for (const m of t.hand ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(m, m)); md.value = t.mode || 'Auto';
-    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') + (t.month ? ', ' + MON[t.month - 1] : '') + (S.hand ? '' : ', added by you') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
-    k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); lay(); };
-    box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); else li.append(Object.assign(document.createElement('p'), { className: 'dup', role: 'status', hidden: true })); return li;
+    const mixed = t.hand && new Set([...t.hops.map(h => h.mode), t.back || t.hops[0].mode]).size > 1; for (const m of t.hand && !mixed ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(mixed && m === 'Auto' ? 'Mixed' : m, m)); md.value = (t.hand ? t.as || (mixed ? 'Auto' : t.hops[0].mode) : t.mode) || 'Auto';
+    const how = () => { const m = [...new Set(t.acts.map(a => a[2].toLowerCase()))]; return t.hops.length > 1 || m.length > 1 ? `${t.stops.map(s => s.n).join(' → ')}, by ${m.length > 1 ? m.slice(0, -1).join(', ') + ' and ' + m.at(-1) : m[0]}` : modeText(t); };
+    const sub = () => { sm.textContent = t.hand ? how() + (t.through ? ' via ' + t.through : '') + (t.back ? ', home direct' : '') + (t.month ? ', ' + MON[t.month - 1] : '') + (S.hand ? '' : ', added by you') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
+    k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; if (t.hand) { if (t.hops.length === 1) t.hops[0].n = v; else t.renamed = v; } later(); }; md.onchange = () => { if (t.hand) { t.as = md.value === 'Auto' ? null : md.value; Object.assign(t, remake(t)); dist(); numbers(); } else t.mode = md.value; sub(); later(); lay(); };
+    box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); else li.append(journey(t, i), Object.assign(document.createElement('p'), { className: 'dup', role: 'status', hidden: true })); return li;
   }));
+}
+// for typed trips: carry on to more places, and say how you got home
+const MODES = ['Road', 'Train', 'Air', 'Boat'];
+function journey(t, i) {
+  const box = document.createElement('div'); box.className = 'route';
+  box.innerHTML = `<button type="button" aria-expanded="false">Add another stop</button><button type="button">Remove last stop</button><label class="note">Came home <select></select></label><div class="pop" hidden><label class="note">Got there by <select></select></label><input id="s${i}" autocomplete="off" placeholder="The next place"><ul hidden></ul></div>`;
+  const [add, drop, homeward, pop] = box.children, back = homeward.querySelector('select'), how = pop.querySelector('select'), inp = pop.querySelector('input');
+  back.append(new Option('the same way', ''), ...MODES.map(m => new Option('direct, by ' + m.toLowerCase(), m))); back.value = t.back || ''; back.setAttribute('aria-label', 'How you came home from ' + t.name);
+  how.append(...MODES.map(m => new Option(m, m))); how.value = t.hops.at(-1).mode; inp.setAttribute('aria-label', 'Next place after ' + t.stops.at(-1).n);
+  drop.hidden = t.hops.length < 2;
+  const redo = () => { t.renamed = undefined; Object.assign(t, remake(t)); list(); numbers(); later(); lay(); };
+  add.onclick = () => { pop.hidden = !pop.hidden; add.setAttribute('aria-expanded', !pop.hidden); if (!pop.hidden) inp.focus(); };
+  drop.onclick = () => { t.hops.pop(); redo(); };
+  back.onchange = () => { t.back = back.value || null; redo(); };
+  suggest(inp, pop.querySelector('ul'), q => {
+    if (q.n === t.hops.at(-1).n || q.n === S.home.name) return fail(q.n === S.home.name ? 'That is your home town. Use "Came home" to say how you got back.' : 'You are already there. Pick the next place.');
+    fail(''); t.hops.push({ n: q.n, p: q.p, mode: how.value, via: [] }); redo();
+  });
+  return box;
 }
 // for file trips: name towns on the way where the recorded line is wrong
 function routeFix(t, i, changed) {
@@ -80,7 +100,7 @@ function routeFix(t, i, changed) {
   return box;
 }
 // typed trips are made again when the home town changes, and in typing-only mode when the year does
-const remake = t => Object.assign(handTrip(t.seq, S.hand ? +$('year').value : t.year, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via, t.month, router), { keep: t.keep, through: t.through });
+const remake = t => { const [first, ...stops] = t.hops, n = handTrip(t.seq, S.hand ? +$('year').value : t.year, S.home, first, first.mode, first.via, t.month, router, { stops, back: t.back, as: t.as }); return Object.assign(n, { keep: t.keep, through: t.through, renamed: t.renamed }, t.renamed && { name: t.renamed }); };
 function pickTrips() {
   const min = +$('min').value, year = +$('year').value, found = S.hand ? [] : S.all.filter(t => t.max >= min); for (const t of found) t.keep ??= true;
   S.trips = [...found, ...S.extra.filter(t => t.year === year)].sort((a, b) => a.a - b.a);

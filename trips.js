@@ -185,7 +185,7 @@ export function findTrips(D, year, home, places) {
     for (const s of stay) s.w = s.h * (hv(s.p, H) / max) ** 2;
     stay.sort((x, y) => y.w - x.w);
     const dest = stay.length ? [stay[0]] : [{ c: places.near(fp[1]), p: fp[1], h: 0 }];
-    if (stay[0]) for (const s of stay.slice(1)) if (dest.length < 2 && s.h > 6 && s.h > stay[0].h * .35 && hv(s.p, stay[0].p) > 70) dest.push(s);
+    if (stay[0]) for (const s of stay.slice(1)) if (dest.length < 3 && s.h > 6 && s.h > stay[0].h * .35 && dest.every(d => hv(s.p, d.p) > 70)) dest.push(s);
     const stops = dest.map(s => ({ n: s.c.n, p: hv(s.p, s.c.p) < 14 ? s.c.p : [+s.p[0].toFixed(2), +s.p[1].toFixed(2)] }));
     const acts = D.acts.filter(c => c.b > a && c.a < b && c.b - c.a > 420).map(c => [c.a, c.b, flySet.has(c) ? 'Air' : c.type === 'IN_FERRY' && c.km > 120 ? 'Road' : KIND[c.type]]).filter(c => c[2]);
     T.push({ id: Math.round(a), a, b, max, path, acts, stops, name: stops.map(s => s.n).join(' + ') });
@@ -231,7 +231,7 @@ function modeAt(t, x) {
 // which road or rail networks a trip could use
 export function networks(t) {
   const need = new Set(), add = m => { if (m === 'Road' || m === 'Train') need.add(m); };
-  if (t.hand) add(t.mode);
+  if (t.hand) for (const a of t.acts) add(a[2]);
   else for (let i = 1; i < t.route.length; i++) { const a = t.route[i - 1], b = t.route[i]; if (hv(a[1], b[1]) > LONG && !flown(t, a, b)) add(modeAt(t, (a[0] + b[0]) / 2)); }
   return need;
 }
@@ -286,7 +286,7 @@ export function finish(t, r) {
     const nb = [R[q - 1], R[q + 1]].filter(Boolean).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0]; m.fill(m[nb[0]], ...R[q]);
   }
   t.auto = m;
-  let f = 0, fd = 1e9; const S = t.stops[0].p; t.p.forEach((q, i) => { const e = hv(q, S); if (e < fd - .5) { fd = e; f = i; } }); t.far = Math.min(n - 2, Math.max(1, f));
+  let f = 0, fd = 1e9; const S = t.turn || t.stops[0].p; /* where there ends and back begins */ t.p.forEach((q, i) => { const e = hv(q, S); if (e < fd - .5) { fd = e; f = i; } }); t.far = Math.min(n - 2, Math.max(1, f));
   return t;
 }
 export const modesOf = t => t.mode && t.mode !== 'Auto' ? t.auto.map(() => t.mode) : t.auto;
@@ -294,27 +294,48 @@ export function legs(t) { const m = modesOf(t), dom = L => { const c = {}; let b
 export const modeText = t => { const [o, b] = legs(t).map(x => x.toLowerCase()); return o === b ? 'By ' + o : `By ${o} there, ${b} back`; };
 
 /* ---------- trips typed by hand ---------- */
-export function handTrip(i, year, home, place, mode, via = [], month = 0, router) {
-  const A = home.city, B = place.p, arc = (P, Q, s) => { // a gentle bend, so the way back is visible
-    const o = []; const k = mode === 'Air' ? .12 : .05; const n = 24; for (let j = 0; j <= n; j++) { const u = j / n, w = Math.sin(Math.PI * u) * k * s; o.push([P[0] + (Q[0] - P[0]) * u + (Q[1] - P[1]) * w, P[1] + (Q[1] - P[1]) * u - (Q[0] - P[0]) * w]); } return o; };
-  let pts, osm = false;
-  const W = [A, ...via, B], ways = mode === 'Road' || mode === 'Train' ? W.slice(1).map((Q, j) => router?.(W[j], Q, mode)) : [];
-  if (ways.some(Boolean)) { // along the road or line, and back the same way. A leg with no known way stays straight
-    const L = [A]; ways.forEach((way, j) => { if (way) L.push(...way.slice(1)); else for (let u = 1; u <= 4; u++) L.push([0, 1].map(k => W[j][k] + (W[j + 1][k] - W[j][k]) * u / 4)); });
-    pts = L.concat(L.slice(0, -1).reverse()); osm = true;
-  } else if (via.length) { // through the towns given, both ways. Legs are split first, so rounding stays close to each town
-    let L = [A];
+// the path a long flight takes, which curves on a flat map. Null if it would run off the map's edge
+function greatCircle(P, Q, U) {
+  const R = Math.PI / 180, xyz = ([a, b]) => [Math.cos(a * R) * Math.cos(b * R), Math.cos(a * R) * Math.sin(b * R), Math.sin(a * R)];
+  const a = xyz(P), b = xyz(Q), w = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
+  const out = U.map(u => { const v = a.map((x, k) => (Math.sin((1 - u) * w) * x + Math.sin(u * w) * b[k]) / Math.sin(w)); return [Math.asin(v[2]) / R, Math.atan2(v[1], v[0]) / R]; });
+  return out.some((q, i) => i && Math.abs(q[1] - out[i - 1][1]) > 180) ? null : out;
+}
+// there and back by default. `stops` carries on to further places, `back` comes home directly by that mode
+// instead of retracing, and `as` draws every leg by one mode
+export function handTrip(i, year, home, place, mode, via = [], month = 0, router, { stops = [], back = null, as = null } = {}) {
+  const A = home.city; let osm = false;
+  const arc = (P, Q, m) => { // a gentle bend, so the way back is visible. Points crowd the ends, so corners stay at the town
+    const k = m === 'Air' ? .12 : .05, U = [0, .004, .012, .025, ...Array.from({ length: 23 }, (_, j) => (j + 1) / 24), .975, .988, .996, 1];
+    if (m === 'Air' && hv(P, Q) > 2500) { const g = greatCircle(P, Q, U); if (g) return g; }
+    return U.map(u => { const w = Math.sin(Math.PI * u) * k; return [P[0] + (Q[0] - P[0]) * u + (Q[1] - P[1]) * w, P[1] + (Q[1] - P[1]) * u - (Q[0] - P[0]) * w]; });
+  };
+  const leg = (P, Q, m, through = []) => {
+    const W = [P, ...through, Q], ways = m === 'Road' || m === 'Train' ? W.slice(1).map((q, j) => router?.(W[j], q, m)) : [];
+    if (ways.some(Boolean)) { // along the road or line. A stretch with no known way stays straight
+      const L = [P]; ways.forEach((way, j) => { if (way) L.push(...way.slice(1)); else for (let u = 1; u <= 4; u++) L.push([0, 1].map(k => W[j][k] + (W[j + 1][k] - W[j][k]) * u / 4)); });
+      osm = true; return { pts: L, m, from: P, to: Q };
+    }
+    if (!through.length) return { pts: arc(P, Q, m), m, from: P, to: Q, plain: true };
+    let L = [P]; // through the towns given. Legs are split first, so rounding stays close to each town
     for (let j = 1; j < W.length; j++) for (let u = 1; u <= 4; u++) L.push([0, 1].map(k => W[j - 1][k] + (W[j][k] - W[j - 1][k]) * u / 4));
     for (let s = 0; s < 3; s++) { const Y = [L[0]]; for (let j = 1; j < L.length; j++) for (const u of [.25, .75]) Y.push([0, 1].map(k => L[j - 1][k] + (L[j][k] - L[j - 1][k]) * u)); Y.push(L.at(-1)); L = Y; }
-    pts = L.concat(L.slice(0, -1).reverse());
-  } else pts = arc(A, B, 1).concat(arc(B, A, 1).slice(1));
+    return { pts: L, m, from: P, to: Q };
+  };
+  const hops = [{ n: place.n, p: place.p, mode, via }, ...stops];
+  let P = A; const out = hops.map(s => { const l = leg(P, s.p, as || s.mode, s.via); P = s.p; return l; });
+  const home_ = back ? [leg(P, A, as || back)] : out.slice().reverse().map(l => ({ m: l.m, pts: l.plain ? arc(l.to, l.from, l.m) : l.pts.slice().reverse() }));
   const t0 = Date.UTC(year, month ? month - 1 : 11, month ? 15 : 31, 12) / 1000 + i * 60; // the month orders it among the others, without one it goes last
-  return finish({ osm, id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, mode, via, month, year, seq: i, max: hv(A, B), stops: [{ n: place.n, p: B }], name: place.n, acts: [[t0, t0 + 1, mode]] }, pts.map((p, j) => [t0 + j * 60, p]));
+  const pts = [A], acts = [];
+  for (const l of [...out, ...home_]) { const s = pts.length - 1; pts.push(...l.pts.slice(1)); acts.push([t0 + s * 60, t0 + (pts.length - 1) * 60, l.m]); }
+  const far = hops.reduce((a, s) => hv(A, s.p) > hv(A, a.p) ? s : a), one = new Set(acts.map(a => a[2])).size === 1;
+  return finish({ osm, id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, hops, back, as, mode: one ? acts[0][2] : 'Auto', month, year, seq: i,
+    max: hv(A, far.p), turn: far.p, stops: hops.map(s => ({ n: s.n, p: s.p })), name: [...new Set(hops.map(s => s.n))].slice(0, 3).join(' + '), acts }, pts.map((p, j) => [t0 + j * 60, p]));
 }
 
 // another kept trip that looks like the same journey as this typed one
 export function sameTrip(t, trips, off) {
-  const near = u => u.name.split(' + ').includes(t.name) || u.stops.some(s => hv(s.p, t.stops[0].p) < 30);
+  const near = u => t.stops.some(q => u.name.split(' + ').includes(q.n) || u.stops.some(s => hv(s.p, q.p) < 30));
   const when = u => !t.month || (u.hand ? !u.month || u.month === t.month : [u.a, u.b].some(x => local(x, off).getUTCMonth() + 1 === t.month));
   return trips.find(u => u !== t && u.keep && near(u) && when(u));
 }

@@ -255,3 +255,21 @@ test('the shipped rail map takes Chennai to Visakhapatnam along the coast', asyn
   assert.ok(way.km > 700 && way.km < 850, String(way.km));
 });
 
+test('a typed journey can carry on to more places and come home directly', () => {
+  const home = { name: 'Home', city: [17.39, 78.49] }, dubai = { n: 'Dubai', p: [25.2, 55.27] }, newYork = { n: 'New York', p: [40.71, -74.01] };
+  const onward = [{ ...newYork, mode: 'Air', via: [] }];
+  const back = handTrip(0, 2026, home, dubai, 'Air', [], 0, undefined, { stops: onward });
+  const direct = handTrip(0, 2026, home, dubai, 'Air', [], 0, undefined, { stops: onward, back: 'Air' });
+  assert.equal(direct.name, 'Dubai + New York');
+  assert.ok(direct.km > 26000 && direct.km < 27200, 'long flights follow the great circle: ' + direct.km);
+  assert.ok(back.km > direct.km, 'retracing through Dubai is longer than coming straight home');
+  assert.ok(nearest(direct.p.slice(0, direct.far), dubai.p) < 40, 'goes through Dubai');
+  assert.ok(nearest(direct.p.slice(direct.far), dubai.p) > 1000, 'does not come back that way');
+  assert.ok(nearest([direct.p[direct.far]], newYork.p) < 60, 'there ends at the farthest stop');
+  const mixed = handTrip(0, 2026, home, { n: 'Mumbai', p: [19.08, 72.88] }, 'Train', [], 0, undefined, { stops: [{ ...dubai, mode: 'Air', via: [] }] });
+  assert.equal(mixed.mode, 'Auto');
+  assert.deepEqual([...new Set(mixed.auto)].sort(), ['Air', 'Train']);
+  const flown = handTrip(0, 2026, home, dubai, 'Train', [], 0, undefined, { as: 'Air' });
+  assert.deepEqual([...new Set(flown.auto)], ['Air']);
+});
+
