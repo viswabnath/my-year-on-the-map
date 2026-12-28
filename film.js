@@ -78,7 +78,7 @@ class Globe {
     this.u = {}; for (const n of ['S', 'c0', 'm0', 'R', 'wm', 'g', 'ppu', 'w', 'l6', 'l8', 'b6', 'b8', 'a6', 'a8']) this.u[n] = gl.getUniformLocation(p, n);
     this.big = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096;
   }
-  tex(i, cv, name) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cv); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, i ? gl.CLAMP_TO_EDGE : gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(this.u[name], i); }
+  tex(i, cv, name) { const gl = this.gl; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, (this.textures ||= [])[i] ||= gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cv); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, i ? gl.CLAMP_TO_EDGE : gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(this.u[name], i); }
   prepare(home) {
     const s = this.big ? 256 : 128, c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = c.height = 16 * s; for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) blit(x, 4, i, j, i * s, j * s, s); this.tex(0, c, 'w');
