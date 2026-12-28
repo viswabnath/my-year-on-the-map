@@ -1,7 +1,7 @@
-import { readTimeline, years, defaultYear, homes, findTrips, reroute, handTrip, Places, rangeText, modeText } from './trips.js';
+import { readTimeline, years, defaultYear, homes, findTrips, reroute, handTrip, sameTrip, Places, rangeText, modeText, MON } from './trips.js';
 import { Film, makeVideo, palette, W, H, FPS } from './film.js';
 const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { D: null, places: null, homeList: [], home: null, trips: [], hand: false, film: null, f: 0, on: false, job: 0, sample: true, blob: null, off: 0 };
+const S = { D: null, places: null, homeList: [], home: null, trips: [], all: [], extra: [], hand: false, film: null, f: 0, on: false, job: 0, sample: true, blob: null, off: 0 };
 const show = (id, v) => { $(id).hidden = !v; };
 const fail = t => { $('err').textContent = t; show('err', !!t); if (t) $('err').scrollIntoView({ block: 'nearest' }); };
 
@@ -27,15 +27,15 @@ function fresh() { show('out', false); show('vid', false); show('cv', true); sho
 
 /* ---------- the trip list ---------- */
 function numbers() { const T = live(); $('sN').textContent = T.length; $('sK').textContent = Math.floor(T.reduce((s, t) => s + t.km, 0)).toLocaleString('en-IN'); $('sP').textContent = new Set(T.flatMap(t => t.name.split(' + '))).size; colours(); }
-function colours() { const c = palette(live().length); let n = 0; [...$('list').children].forEach((li, i) => { const t = S.trips[i]; li.className = t.keep ? '' : 'off'; li.querySelector('i').style.background = t.keep ? c[n++] : 'transparent'; }); }
+function colours() { const c = palette(live().length); let n = 0; [...$('list').children].forEach((li, i) => { const t = S.trips[i]; li.className = t.keep ? '' : 'off'; li.querySelector('i').style.background = t.keep ? c[n++] : 'transparent'; const w = li.querySelector('.dup'); if (w) { const u = t.keep && sameTrip(t, S.trips, S.off); w.textContent = u ? `You already have a trip to ${u.name}${u.hand ? '' : ', ' + rangeText(u.a, u.b, S.off)}. Untick one if it's the same journey.` : t.name === S.home?.name ? "That's your home town, so untick this one." : ''; w.hidden = !w.textContent; } }); }
 function list() {
   $('list').replaceChildren(...S.trips.map((t, i) => {
     const li = document.createElement('li'), k = Object.assign(document.createElement('input'), { type: 'checkbox', checked: t.keep, id: 'k' + i }), bar = document.createElement('i'), box = document.createElement('div'), nm = Object.assign(document.createElement('input'), { value: t.name, maxLength: 40, id: 'n' + i }), sm = document.createElement('small'), md = Object.assign(document.createElement('select'), { id: 'm' + i }), km = document.createElement('span');
     k.setAttribute('aria-label', 'Include ' + t.name); nm.setAttribute('aria-label', 'Name of trip ' + (i + 1)); md.setAttribute('aria-label', 'Travel mode for ' + t.name);
     for (const m of t.hand ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(m, m)); md.value = t.mode || 'Auto';
-    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
+    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') + (t.month ? ', ' + MON[t.month - 1] : '') + (S.hand ? '' : ', added by you') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
     k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); };
-    box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); return li;
+    box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); else li.append(Object.assign(document.createElement('p'), { className: 'dup', role: 'status', hidden: true })); return li;
   }));
 }
 // for file trips: name towns on the way where the recorded line is wrong
@@ -56,37 +56,45 @@ function routeFix(t, i, changed) {
   suggest(inp, pop.querySelector('ul'), q => { (t.vias ||= []).push(q); inp.value = ''; apply(); });
   return box;
 }
-function pickTrips() { const min = +$('min').value; S.trips = S.all.filter(t => t.max >= min); for (const t of S.trips) t.keep ??= true; if (!S.trips.length) fail('No trips that far from home in this file. Try a shorter distance, another year, or another home town.'); else fail(''); list(); build(); }
-function find() { S.home = S.homeList[+$('home').value || 0]; if (!S.home) return fail('This file has too little data for that year.'); S.all = findTrips(S.D, +$('year').value, S.home, S.places); const far = S.all.filter(t => t.max >= 60).length; $('min').value = far >= 6 ? '60' : '25'; pickTrips(); }
-function setYear() { S.homeList = homes(S.D, +$('year').value, S.places); $('home').replaceChildren(...S.homeList.map((h, i) => new Option(h.name, i))); find(); }
+// typed trips are made again when the home town changes, and in typing-only mode when the year does
+const remake = t => Object.assign(handTrip(t.seq, S.hand ? +$('year').value : t.year, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via, t.month), { keep: t.keep, through: t.through });
+function pickTrips() {
+  const min = +$('min').value, year = +$('year').value, found = S.hand ? [] : S.all.filter(t => t.max >= min); for (const t of found) t.keep ??= true;
+  S.trips = [...found, ...S.extra.filter(t => t.year === year)].sort((a, b) => a.a - b.a);
+  const other = [...new Set(S.extra.filter(t => t.year !== year).map(t => t.year))];
+  fail(!S.hand && !S.trips.length ? 'No trips that far from home in this file. Try a shorter distance, another year, or another home town.' : other.length ? `Some trips you added are for ${other.join(' and ')}. Choose that year to see them.` : ''); list(); numbers(); build();
+}
+function find() { S.home = S.homeList[+$('home').value || 0]; if (!S.home) return fail('This file has too little data for that year.'); S.all = findTrips(S.D, +$('year').value, S.home, S.places); S.extra = S.extra.map(remake); const far = S.all.filter(t => t.max >= 60).length; $('min').value = far >= 6 ? '60' : '25'; pickTrips(); }
+function setYear() { const year = +$('year').value; S.homeList = homes(S.D, year, S.places); if (!S.homeList.length && S.home && S.extra.some(t => t.year === year)) S.homeList = [S.home]; $('home').replaceChildren(...S.homeList.map((h, i) => new Option(h.name, i))); find(); }
 async function open(files) {
-  fail(''); if (!files.length) return; $('pick').textContent = 'Reading'; await new Promise(r => setTimeout(r, 30));
+  fail(''); if (!files.length) return; $('pick').textContent = $('addFile').textContent = 'Reading'; await new Promise(r => setTimeout(r, 30));
   try {
     const J = []; for (const f of files) J.push(JSON.parse(await f.text())); const D = readTimeline(J), Y = years(D); if (!Y.length) throw new Error('empty');
-    S.places = await placesReady; S.D = D; S.off = D.off; S.hand = false; S.sample = false; $('year').replaceChildren(...Y.map(y => new Option(y, y))); $('year').value = defaultYear(Y); editor(); setYear();
+    S.places = await placesReady; S.D = D; S.off = D.off; S.hand = false; S.sample = false; const typed = S.extra.map(t => t.year); $('year').replaceChildren(...[...new Set([...Y, ...typed])].sort((a, b) => b - a).map(y => new Option(y, y))); $('year').value = Y.find(y => y === typed.at(-1)) || defaultYear(Y); editor(); setYear();
   } catch (e) { console.warn(e); fail(e.message === 'format' ? "This file isn't a Google Timeline export. Look for Timeline.json on Android or location-history.json on iPhone." : e.message === 'empty' ? 'This Timeline file is empty. Timeline may have been switched off on that phone. You can type your trips instead.' : e instanceof SyntaxError ? "This file couldn't be read. It may be incomplete, so try exporting it again." : 'Something went wrong while reading this file. Please try again, or type your trips instead.'); }
-  $('pick').textContent = 'Choose file'; $('file').value = '';
+  $('pick').textContent = 'Choose file'; $('addFile').textContent = 'Add my Timeline file'; $('file').value = '';
 }
-function editor() { show('start', false); show('edit', true); document.querySelector('.stage').classList.add('busy'); show('adder', S.hand); show('homeL', !S.hand); show('minL', !S.hand); show('datesL', !S.hand); show('routeHelp', !S.hand); $('head').textContent = S.hand ? 'Your trips' : 'We found your trips'; document.getElementById('make').scrollIntoView({ block: 'start' }); }
+function editor() { show('start', false); show('edit', true); document.querySelector('.stage').classList.add('busy'); show('adder', S.hand); show('hqBox', S.hand); show('more', !S.hand); show('addFile', S.hand); $('addTitle').textContent = S.hand ? 'Add your trips' : 'Add a trip that the file missed'; show('homeL', !S.hand); show('minL', !S.hand); show('datesL', !S.hand); show('routeHelp', !S.hand); $('head').textContent = S.hand ? 'Your trips' : 'We found your trips'; document.getElementById('make').scrollIntoView({ block: 'start' }); }
 $('file').onchange = e => open([...e.target.files]);
-$('pick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+for (const id of ['pick', 'addFile']) $(id).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+$('more').onclick = () => { show('adder', true); show('more', false); $('tq').focus(); };
 const drop = $('drop'); for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); drop.classList.add('on'); }); for (const n of ['dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); drop.classList.remove('on'); }); addEventListener('drop', e => open([...e.dataTransfer.files]));
-$('year').onchange = () => S.hand ? later() : setYear(); $('home').onchange = find; $('min').onchange = pickTrips; $('len').onchange = $('dates').onchange = later; $('title').oninput = later;
+$('year').onchange = () => { if (!S.hand) return setYear(); if (S.home) S.extra = S.extra.map(remake); pickTrips(); }; $('home').onchange = find; $('min').onchange = pickTrips; $('len').onchange = $('dates').onchange = later; $('title').oninput = later;
 $('again').onclick = () => location.reload();
 
 /* ---------- typing trips by hand ---------- */
-$('hand').onclick = async () => { S.places = await placesReady; S.hand = true; S.sample = false; S.trips = []; S.home = null; const y = new Date().getFullYear(), Y = [0, 1, 2, 3, 4, 5].map(i => y - i); $('year').replaceChildren(...Y.map(v => new Option(v, v))); $('year').value = defaultYear(Y); fail(''); editor(); list(); build(); $('hq').focus({ preventScroll: true }); };
+$('hand').onclick = async () => { S.places = await placesReady; S.hand = true; S.sample = false; S.trips = []; S.extra = []; S.home = null; const y = new Date().getFullYear(), Y = [0, 1, 2, 3, 4, 5].map(i => y - i); $('year').replaceChildren(...Y.map(v => new Option(v, v))); $('year').value = defaultYear(Y); fail(''); editor(); list(); build(); $('hq').focus({ preventScroll: true }); };
 function suggest(inp, ul, pick) {
   const draw = () => { const L = S.places ? S.places.search(inp.value) : []; ul.replaceChildren(...L.map(q => { const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = q.n + ', ' + (country(q.c)); b.onclick = () => { ul.hidden = true; pick(q); }; li.append(b); return li; })); ul.hidden = !L.length; };
   inp.oninput = draw; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ul.querySelector('button')?.click(); } if (e.key === 'Escape') ul.hidden = true; }; addEventListener('click', e => { if (!inp.parentElement.contains(e.target)) ul.hidden = true; });
 }
 const names = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })(), country = c => names?.of(c) || c;
-suggest($('hq'), $('hl'), q => { S.home = { name: q.n, city: q.p, p: q.p }; $('hq').value = q.n; S.trips = S.trips.map((t, i) => Object.assign(handTrip(i, +$('year').value, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via), { keep: t.keep, through: t.through })); list(); build(); $('tq').focus(); });
+suggest($('hq'), $('hl'), q => { S.home = { name: q.n, city: q.p, p: q.p }; $('hq').value = q.n; S.extra = S.extra.map(remake); pickTrips(); $('tq').focus(); });
 let vias = [];
 const showVias = () => { $('viaText').textContent = 'Going through ' + vias.map(q => q.n).join(', '); show('vias', !!vias.length); };
 suggest($('vq'), $('vl'), q => { vias.push(q); $('vq').value = ''; showVias(); $('tq').focus(); });
 $('viaClear').onclick = () => { vias = []; showVias(); };
-suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.trips.push(Object.assign(handTrip(S.trips.length, +$('year').value, S.home, q, $('tm').value, vias.map(v => v.p)), { keep: true, through: vias.map(v => v.n).join(', ') })); vias = []; showVias(); $('tq').value = ''; list(); later(); numbers(); $('tq').focus(); });
+suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.extra.push(Object.assign(handTrip(S.extra.length, +$('year').value, S.home, q, $('tm').value, vias.map(v => v.p), +$('tw').value), { keep: true, through: vias.map(v => v.n).join(', ') })); vias = []; showVias(); $('tq').value = $('tw').value = ''; pickTrips(); $('tq').focus(); });
 
 /* ---------- making and saving ---------- */
 let stop = false, lock = null;

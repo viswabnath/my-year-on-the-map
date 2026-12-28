@@ -13,6 +13,7 @@ Turn a Google Maps Timeline export into a vertical 9:16 travel video, entirely i
 - Draws a spinning globe, one colour per trip, a moving marker, a km counter and a closing map with totals
 - Exports an MP4 for Reels, Stories and WhatsApp Status
 - Lets you rename trips, untick them, and add towns where the recorded line is wrong
+- Lets you add trips the file missed, with an optional month, and warns about likely repeats
 
 ## Privacy
 

@@ -103,7 +103,7 @@ const local = (t, off) => new Date((t + off * 60) * 1000);
 export const years = D => { const c = {}; for (const q of D.pts) { const y = local(q[0], D.off).getUTCFullYear(); c[y] = (c[y] || 0) + 1; } return Object.keys(c).filter(y => c[y] > 20).map(Number).sort((a, b) => b - a); };
 // Y is newest first. In January people are making a recap of the year that just ended.
 export const defaultYear = (Y, now = new Date()) => now.getMonth() === 0 && Y[0] === now.getFullYear() && Y.includes(Y[0] - 1) ? Y[0] - 1 : Y[0];
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export function dateText(t, off) { const d = local(t, off); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; }
 export function rangeText(a, b, off) {
   const A = local(a, off); let B = local(b, off);
@@ -277,7 +277,7 @@ export function legs(t) { const m = modesOf(t), dom = L => { const c = {}; let b
 export const modeText = t => { const [o, b] = legs(t).map(x => x.toLowerCase()); return o === b ? 'By ' + o : `By ${o} there, ${b} back`; };
 
 /* ---------- trips typed by hand ---------- */
-export function handTrip(i, year, home, place, mode, via = []) {
+export function handTrip(i, year, home, place, mode, via = [], month = 0) {
   const A = home.city, B = place.p, arc = (P, Q, s) => { // a gentle bend, so the way back is visible
     const o = []; const k = mode === 'Air' ? .12 : .05; const n = 24; for (let j = 0; j <= n; j++) { const u = j / n, w = Math.sin(Math.PI * u) * k * s; o.push([P[0] + (Q[0] - P[0]) * u + (Q[1] - P[1]) * w, P[1] + (Q[1] - P[1]) * u - (Q[0] - P[0]) * w]); } return o; };
   let pts;
@@ -287,6 +287,13 @@ export function handTrip(i, year, home, place, mode, via = []) {
     for (let s = 0; s < 3; s++) { const Y = [L[0]]; for (let j = 1; j < L.length; j++) for (const u of [.25, .75]) Y.push([0, 1].map(k => L[j - 1][k] + (L[j][k] - L[j - 1][k]) * u)); Y.push(L.at(-1)); L = Y; }
     pts = L.concat(L.slice(0, -1).reverse());
   } else pts = arc(A, B, 1).concat(arc(B, A, 1).slice(1));
-  const t0 = Date.UTC(year, 0, 1) / 1000 + i * 864e3;
-  return finish({ id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, mode, via, max: hv(A, B), stops: [{ n: place.n, p: B }], name: place.n, acts: [[t0, t0 + 1, mode]] }, pts.map((p, j) => [t0 + j * 60, p]));
+  const t0 = Date.UTC(year, month ? month - 1 : 11, month ? 15 : 31, 12) / 1000 + i * 60; // the month orders it among the others, without one it goes last
+  return finish({ id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, mode, via, month, year, seq: i, max: hv(A, B), stops: [{ n: place.n, p: B }], name: place.n, acts: [[t0, t0 + 1, mode]] }, pts.map((p, j) => [t0 + j * 60, p]));
+}
+
+// another kept trip that looks like the same journey as this typed one
+export function sameTrip(t, trips, off) {
+  const near = u => u.name.split(' + ').includes(t.name) || u.stops.some(s => hv(s.p, t.stops[0].p) < 30);
+  const when = u => !t.month || (u.hand ? !u.month || u.month === t.month : [u.a, u.b].some(x => local(x, off).getUTCMonth() + 1 === t.month));
+  return trips.find(u => u !== t && u.keep && near(u) && when(u));
 }

@@ -190,3 +190,19 @@ test('a recorded route is not overridden', () => {
   const [t] = run(android(story().stay(48).move(AT.vijayawada, 5).move(AT.home, 5).stay(48))).trips;
   assert.deepEqual(reroute(t, [[17.9, 79.6]]), [0]);
 });
+
+test('a typed trip is ordered by its month, and flagged when it repeats another', async () => {
+  const { handTrip, sameTrip } = await import('../trips.js');
+  const home = { name: 'Home', city: [16.99, 82.25] }, goa = { n: 'Goa', p: [15.5, 73.83] };
+  const make = (i, month, place = goa) => Object.assign(handTrip(i, 2026, home, place, 'Air', [], month), { keep: true });
+  const march = make(0, 3), june = make(1, 6), unknown = make(2, 0);
+  assert.ok(march.a < june.a && june.a < unknown.a, 'no month goes last');
+  assert.equal(new Date(unknown.a * 1000).getUTCFullYear(), 2026);
+  const file = { name: 'Panaji', stops: [{ n: 'Panaji', p: [15.49, 73.82] }], a: Date.UTC(2026, 2, 4) / 1000, b: Date.UTC(2026, 2, 6) / 1000, keep: true };
+  assert.equal(sameTrip(march, [file, march], 330), file);
+  assert.equal(sameTrip(june, [file, june], 330), undefined);
+  assert.equal(sameTrip(unknown, [file, unknown], 330), file);
+  assert.equal(sameTrip(march, [{ ...file, keep: false }, march], 330), undefined);
+  assert.equal(sameTrip(make(3, 3, { n: 'Delhi', p: [28.61, 77.21] }), [file], 330), undefined);
+});
+

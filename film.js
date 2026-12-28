@@ -1,5 +1,5 @@
 // Draws the travel film on a canvas, one frame at a time. The same code plays the preview and makes the MP4.
-import { modesOf, legs, modeText, rangeText, dateText } from './trips.js';
+import { modesOf, legs, modeText, rangeText, dateText, MON } from './trips.js';
 export const W = 1080, H = 1920, FPS = 30;
 let logo = null;
 const C2D = globalThis.CanvasRenderingContext2D?.prototype; // older Safari has no roundRect
@@ -207,13 +207,13 @@ export class Film {
       let rot = 0; if (m === 'Air') { const a = this.pos(i, Math.max(0, k - 12)), b = this.pos(i, Math.min(T[i].km, k + 12)); rot = Math.atan2(b[1] - a[1], b[0] - a[0]) + PI / 2; } icon(c, m, x, y, 38, '#0d1729', '#fff', rot);
       /* heading */
       const ha = ease((f - this.F0[i] + 3) / 8) * (f > this.F0[i] + this.n[i] - 3 ? 1 - ease((f - this.F0[i] - this.n[i] - this.HOLD + 4) / 4) : 1); c.globalAlpha = ha; c.fillStyle = col; c.fillRect(72, 238, 10, 142); c.globalAlpha = 1;
-      text(c, 108, 268, o.dates ? `Trip ${i + 1} of ${NT}   ${rangeText(T[i].t.a, T[i].t.b, o.off)}` : o.year ? `${o.year}   Trip ${i + 1} of ${NT}` : `Trip ${i + 1} of ${NT}`, 38, { a: ha, col }); text(c, 104, 366, T[i].name, fitSize(c, T[i].name, 92, 890), { a: ha }); let ix = 108; for (const q of new Set(T[i].legs)) { c.globalAlpha = ha; icon(c, q, ix + 19, 426, 44, '#fff', '#10182a'); ix += 52; } c.globalAlpha = 1; text(c, ix + 6, 439, modeText(T[i].t), 38, { a: ha, halo: 4 });
+      text(c, 108, 268, o.dates ? `Trip ${i + 1} of ${NT}   ${T[i].t.hand ? MON[T[i].t.month - 1] || '' : rangeText(T[i].t.a, T[i].t.b, o.off)}` : o.year ? `${o.year}   Trip ${i + 1} of ${NT}` : `Trip ${i + 1} of ${NT}`, 38, { a: ha, col }); text(c, 104, 366, T[i].name, fitSize(c, T[i].name, 92, 890), { a: ha }); let ix = 108; for (const q of new Set(T[i].legs)) { c.globalAlpha = ha; icon(c, q, ix + 19, 426, 44, '#fff', '#10182a'); ix += 52; } c.globalAlpha = 1; text(c, ix + 6, 439, modeText(T[i].t), 38, { a: ha, halo: 4 });
     }
     if (i < 0) { const a = ease((f - I * .06) / (I * .1)) * (1 - ease((f - I * .52) / (I * .1))); text(c, W / 2, 330, o.title, fitSize(c, o.title, 118, 940), { a, al: 'center', halo: 6 }); if (o.year) text(c, W / 2, 408, String(o.year), 46, { a, al: 'center', w: 500, halo: 6 }); }
     /* counter */
     if (i >= 0 && oe < 1) {
       const a = ease((f - I + 2) / 10) * (1 - oe), x = count(c, 66, 1530, nf(this.sum[Math.min(i, NT)] + (live ? k : 0)), 170, a); text(c, x + 18, 1530, 'km', 68, { a });
-      if (live) text(c, 74, 1378, o.dates ? dateText(T[i].t.tm[Math.round(k / T[i].km * (T[i].t.tm.length - 1))], o.off) : short(c, u <= T[i].far ? `${this.home.n} to ${T[i].name}` : `${T[i].name} to ${this.home.n}`, 42, 930), 42, { a, halo: 5 });
+      if (live) text(c, 74, 1378, o.dates && !T[i].t.hand ? dateText(T[i].t.tm[Math.round(k / T[i].km * (T[i].t.tm.length - 1))], o.off) : short(c, u <= T[i].far ? `${this.home.n} to ${T[i].name}` : `${T[i].name} to ${this.home.n}`, 42, 930), 42, { a, halo: 5 });
       const gp = NT > 40 ? 1 : NT > 12 ? 4 : 8, bw = (W - 150 - (NT - 1) * gp) / NT; for (let j = 0; j < NT; j++) { const x0 = 74 + j * (bw + gp), q = j < i ? 1 : j === i ? u : 0; c.globalAlpha = .22 * a; c.fillStyle = '#fff'; c.fillRect(x0, 1574, bw, 9); if (q) { c.globalAlpha = a; c.fillStyle = this.col[j]; c.fillRect(x0, 1574, bw * q, 9); } } c.globalAlpha = 1;
     }
     if (oe > 0) this.closing(c, f, oe, X);
