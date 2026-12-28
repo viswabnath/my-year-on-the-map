@@ -58,6 +58,7 @@ export function readTimeline(files) {
   for (const k of ['pts', 'raw']) D[k] = D[k].filter(q => q[0] > 0).sort((a, b) => a[0] - b[0]);
   D.acts.sort((a, b) => a.a - b.a); D.vis.sort((a, b) => a.a - b.a);
   dropJumps(D);
+  addFlights(D);
   return D;
 }
 /* ---------- GPS jumps ---------- */
@@ -86,6 +87,17 @@ function dropJumps(D) {
   D.pts = D.pts.filter(q => !bad.has(key(...q))); D.raw = D.raw.filter(q => !bad.has(key(...q)));
   D.acts = D.acts.filter(c => !bad.has(key(c.a, c.A)) && !bad.has(key(c.b, c.B)));
   D.vis = D.vis.filter(v => !bad.has(key(v.a, v.p)));
+}
+/* ---------- flights Google did not record ---------- */
+// A long hop covered faster than any road or train can only have been flown. A visit's end counts too:
+// it is often the last thing recorded before take-off.
+function addFlights(D) {
+  const L = D.pts.concat(D.vis.map(v => [v.b, v.p])).sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < L.length; i++) {
+    const [a, A] = L[i - 1], [b, B] = L[i], km = hv(A, B);
+    if (km > 150 && km / (Math.max(b - a, 60) / 3600) > FAST && !D.acts.some(c => c.type === 'FLYING' && c.a < b && c.b > a)) D.acts.push({ a, b, A, B, km, type: 'FLYING' });
+  }
+  D.acts.sort((a, b) => a.a - b.a);
 }
 const local = (t, off) => new Date((t + off * 60) * 1000);
 export const years = D => { const c = {}; for (const q of D.pts) { const y = local(q[0], D.off).getUTCFullYear(); c[y] = (c[y] || 0) + 1; } return Object.keys(c).filter(y => c[y] > 20).map(Number).sort((a, b) => b - a); };

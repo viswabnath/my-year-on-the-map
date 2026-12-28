@@ -137,3 +137,21 @@ test('in January the year just ended is selected', () => {
   assert.equal(defaultYear([2027, 2026], new Date(2027, 1, 1)), 2027); // February onwards
   assert.equal(defaultYear([2026, 2025], new Date(2026, 11, 28)), 2026);
 });
+
+/* ---------- flights Google did not record ---------- */
+const hop = () => story().stay(48).move(AT.delhi, 2, null, { track: false }).stay(60).move(AT.home, 2, null, { track: false }).stay(48);
+
+test('a flight Google did not record is counted as air', () => {
+  for (const write of [android, iphone, records]) assert.deepEqual(run(write(hop())).trips.map(t => legs(t)), [['Air', 'Air']]);
+});
+
+test('an unrecorded flight is found when stays have only a visit, no points', () => {
+  const [file] = android(hop());
+  file.semanticSegments = file.semanticSegments.filter(s => !(s.timelinePath && new Date(s.endTime) - new Date(s.startTime) > 3 * HOUR * 1000));
+  assert.deepEqual(run([file]).trips.map(t => legs(t)), [['Air', 'Air']]);
+});
+
+test('a drive with a gap in tracking stays a road trip', () => {
+  const r = run(android(story().stay(48).move(AT.vijayawada, 4, null, { track: false }).stay(30).move(AT.home, 4, null, { track: false }).stay(48)));
+  assert.deepEqual(r.trips.map(t => legs(t)), [['Road', 'Road']]);
+});

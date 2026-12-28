@@ -164,7 +164,7 @@ export class Film {
     for (let f = this.I; f < this.NF; f += 2) { const [cx, cy, w] = this.cam[f], ppu = W / w, [z, al] = this.level(ppu); for (const q of al < 1 && z > 4 ? [z, z - 1] : [z]) { const r = this.range(cx, cy, ppu, q); for (let x = r[0]; x <= r[2]; x++) for (let y = r[1]; y <= r[3]; y++) add(q, x, y); } }
     return K;
   }
-  async ready(tell) { const K = this.keys(); await load(K, tell); drop(K); this.mosKey = []; try { this.globe = Film.globe ||= new Globe(); this.globe.prepare(this.home.m); } catch { this.globe = null; } await Promise.all([700, 500, 400].map(w => document.fonts.load(`${w} 40px Poppins`).catch(() => 0))); logo ||= await img('onemark-logo.png'); }
+  async ready(tell) { const K = this.keys(); await load(K, tell); drop(K); this.mosKey = []; try { this.globe = Film.globe ||= new Globe(); this.globe.prepare(this.home.m); } catch { this.globe = null; } await Promise.all([700, 500, 400].map(w => document.fonts.load(`${w} 40px Poppins`).catch(() => 0))); logo ||= await img('onemark-white.png'); }
   fades() { // darker top and bottom, so the words stay readable; and a star field
     const s = this.shade = document.createElement('canvas'); s.width = 4; s.height = H; const c = s.getContext('2d'); for (let y = 0; y < H; y++) { c.fillStyle = `rgba(0,4,14,${.62 * Math.max(0, Math.min(1, (560 - y) / 560)) ** 1.1 + .66 * Math.max(0, Math.min(1, (y - 1330) / 590))})`; c.fillRect(0, y, 4, 1); }
     const k = this.stars = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.fillStyle = '#03050c'; x.fillRect(0, 0, W, H); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(255,255,250,${.15 + .75 * rnd() ** 1.6})`; const d = rnd() > .93 ? 2.6 : 1.4; x.fillRect(rnd() * W, rnd() * H, d, d); }
@@ -217,12 +217,12 @@ export class Film {
       const gp = NT > 40 ? 1 : NT > 12 ? 4 : 8, bw = (W - 150 - (NT - 1) * gp) / NT; for (let j = 0; j < NT; j++) { const x0 = 74 + j * (bw + gp), q = j < i ? 1 : j === i ? u : 0; c.globalAlpha = .22 * a; c.fillStyle = '#fff'; c.fillRect(x0, 1574, bw, 9); if (q) { c.globalAlpha = a; c.fillStyle = this.col[j]; c.fillRect(x0, 1574, bw * q, 9); } } c.globalAlpha = 1;
     }
     if (oe > 0) this.closing(c, f, oe, X);
-    if (oe > 0) this.signoff(c, oe);
+    if (oe > 0) text(c, W / 2, 1650, 'Made by OneMark  ·  @onemark.digi', 32, { a: oe, al: 'center', w: 500, halo: 5 });
+    this.watermark(c);
     text(c, W / 2, 1880, 'Imagery: NASA Blue Marble, FreeTiler   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
   }
-  signoff(c, a) { // OneMark, on the closing map only: below the totals, above the map credits
-    if (logo) { c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(W / 2 - 135, 1650, 270, 92, 16); c.fill(); c.drawImage(logo, W / 2 - 119, 1662, 238, 68); c.globalAlpha = 1; }
-    text(c, W / 2, 1808, 'Made by OneMark  ·  @onemark.digi', 32, { a, al: 'center', w: 500, halo: 5 });
+  watermark(c) { // OneMark, faded, on every frame just above the map credits
+    if (!logo) return; const w = 440, h = w * logo.height / logo.width; c.globalAlpha = .6; c.drawImage(logo, (W - w) / 2, 1854 - h, w, h); c.globalAlpha = 1;
   }
   closing(c, f, oe, X) {
     const { NF, O, o, T } = this, at = (q, d) => ease((f - (NF - O) - O * q) / d); text(c, 72, 270, o.dates || !o.year ? `${T.length} trips${o.year ? ' in ' + o.year : ''}` : o.title + ' ' + o.year, fitSize(c, o.title + ' ' + o.year, 56, 940), { a: oe }); const x = count(c, 64, 410, nf(this.sum.at(-1)), 160, oe); text(c, x + 18, 410, 'km', 64, { a: oe });
