@@ -217,11 +217,12 @@ export class Film {
       const gp = NT > 40 ? 1 : NT > 12 ? 4 : 8, bw = (W - 150 - (NT - 1) * gp) / NT; for (let j = 0; j < NT; j++) { const x0 = 74 + j * (bw + gp), q = j < i ? 1 : j === i ? u : 0; c.globalAlpha = .22 * a; c.fillStyle = '#fff'; c.fillRect(x0, 1574, bw, 9); if (q) { c.globalAlpha = a; c.fillStyle = this.col[j]; c.fillRect(x0, 1574, bw * q, 9); } } c.globalAlpha = 1;
     }
     if (oe > 0) this.closing(c, f, oe, X);
-    if (oe > 0) text(c, W / 2, 1650, 'Made by OneMark  ·  @onemark.digi', 32, { a: oe, al: 'center', w: 500, halo: 5 });
+    if (oe > 0) text(c, W / 2, 1650, 'Follow @onemark.digi', 32, { a: oe, al: 'center', w: 500, halo: 5 });
     this.watermark(c);
     text(c, W / 2, 1880, 'Imagery: NASA Blue Marble, FreeTiler   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
   }
   watermark(c) { // OneMark, faded, on every frame above the map credits; the company name is drawn as text so it stays readable
+    text(c, W / 2, 1712, 'Video made with the help of', 26, { a: .85, al: 'center', w: 500, halo: 5 });
     const w = 280; if (logo) { const h = w * logo.height / logo.width; c.globalAlpha = .6; c.drawImage(logo, (W - w) / 2, 1806 - h, w, h); c.globalAlpha = 1; }
     text(c, W / 2, 1844, 'A Unit of Sintry Creative Technologies Private Limited', 28, { a: .85, al: 'center', w: 500, halo: 5 });
   }
