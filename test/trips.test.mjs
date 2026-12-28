@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readTimeline, years, homes, findTrips, legs, hv, defaultYear, handTrip } from '../trips.js';
+import { readTimeline, years, homes, findTrips, legs, hv, defaultYear, handTrip, reroute } from '../trips.js';
 import { places, AT, HOUR, DAY, START, story, android, iphone, takeout, records } from '../fixtures/make.mjs';
 
 const run = (files, year = 2025) => {
@@ -163,4 +163,30 @@ test('a typed trip goes through its via town, there and back', () => {
   assert.ok(near(t.p.slice(0, t.far)) < 20, 'on the way there');
   assert.ok(near(t.p.slice(t.far)) < 20, 'on the way back');
   assert.ok(t.km > handTrip(0, 2026, home, vizag, 'Train').km);
+});
+
+/* ---------- correcting a stretch that was not recorded ---------- */
+const gapTrip = () => run(android(story().stay(48)
+  .move(AT.vizag, 9, 'IN_TRAIN', { track: false }).stay(30).move(AT.home, 9, 'IN_TRAIN', { track: false }).stay(48))).trips[0];
+const nearest = (part, q) => Math.min(...part.map(p => hv(p, q)));
+
+test('a town on the way bends an unrecorded stretch, there and back, and can be undone', () => {
+  const t = gapTrip(), before = t.km;
+  assert.deepEqual(reroute(t, [AT.vijayawada]), []);
+  assert.ok(nearest(t.p.slice(0, t.far), AT.vijayawada) < 20);
+  assert.ok(nearest(t.p.slice(t.far), AT.vijayawada) < 20);
+  assert.ok(t.km > before);
+  reroute(t, []);
+  assert.ok(Math.abs(t.km - before) < .01);
+});
+
+test('a town far from the trip is refused and nothing moves', () => {
+  const t = gapTrip(), before = t.km;
+  assert.deepEqual(reroute(t, [AT.delhi]), [0]);
+  assert.ok(Math.abs(t.km - before) < .01);
+});
+
+test('a recorded route is not overridden', () => {
+  const [t] = run(android(story().stay(48).move(AT.vijayawada, 5).move(AT.home, 5).stay(48))).trips;
+  assert.deepEqual(reroute(t, [[17.9, 79.6]]), [0]);
 });

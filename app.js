@@ -1,4 +1,4 @@
-import { readTimeline, years, defaultYear, homes, findTrips, handTrip, Places, rangeText, modeText } from './trips.js';
+import { readTimeline, years, defaultYear, homes, findTrips, reroute, handTrip, Places, rangeText, modeText } from './trips.js';
 import { Film, makeVideo, palette, W, H, FPS } from './film.js';
 const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { D: null, places: null, homeList: [], home: null, trips: [], hand: false, film: null, f: 0, on: false, job: 0, sample: true, blob: null, off: 0 };
@@ -33,10 +33,28 @@ function list() {
     const li = document.createElement('li'), k = Object.assign(document.createElement('input'), { type: 'checkbox', checked: t.keep, id: 'k' + i }), bar = document.createElement('i'), box = document.createElement('div'), nm = Object.assign(document.createElement('input'), { value: t.name, maxLength: 40, id: 'n' + i }), sm = document.createElement('small'), md = Object.assign(document.createElement('select'), { id: 'm' + i }), km = document.createElement('span');
     k.setAttribute('aria-label', 'Include ' + t.name); nm.setAttribute('aria-label', 'Name of trip ' + (i + 1)); md.setAttribute('aria-label', 'Travel mode for ' + t.name);
     for (const m of t.hand ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(m, m)); md.value = t.mode || 'Auto';
-    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase(); }; sub(); km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km';
+    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
     k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); };
-    box.append(nm, sm); li.append(k, bar, box, md, km); return li;
+    box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); return li;
   }));
+}
+// for file trips: name towns on the way where the recorded line is wrong
+function routeFix(t, i, changed) {
+  const box = document.createElement('div'); box.className = 'route';
+  box.innerHTML = `<button type="button" aria-expanded="false">Add a town on the way</button><button type="button" hidden>Undo</button><div class="pop" hidden><input id="r${i}" autocomplete="off" placeholder="A town you passed through"><ul hidden></ul></div><p class="note" role="status" hidden></p>`;
+  const [open, undo, pop, msg] = box.children, inp = pop.querySelector('input');
+  inp.setAttribute('aria-label', 'Town on the way to ' + t.name);
+  const apply = () => {
+    const missed = reroute(t, (t.vias || []).map(q => q.p)), bad = missed.map(n => t.vias[n].n);
+    if (bad.length) t.vias = t.vias.filter((_, n) => !missed.includes(n));
+    t.through = (t.vias || []).map(q => q.n).join(', '); undo.hidden = !t.through;
+    msg.textContent = bad.length ? `${bad.join(', ')} doesn't fit a gap in this trip, so the recorded line stays.` : ''; msg.hidden = !bad.length; changed();
+  };
+  open.onclick = () => { pop.hidden = !pop.hidden; open.setAttribute('aria-expanded', !pop.hidden); if (!pop.hidden) inp.focus(); };
+  undo.onclick = () => { t.vias = []; apply(); };
+  undo.hidden = !t.through;
+  suggest(inp, pop.querySelector('ul'), q => { (t.vias ||= []).push(q); inp.value = ''; apply(); });
+  return box;
 }
 function pickTrips() { const min = +$('min').value; S.trips = S.all.filter(t => t.max >= min); for (const t of S.trips) t.keep ??= true; if (!S.trips.length) fail('No trips that far from home in this file. Try a shorter distance, another year, or another home town.'); else fail(''); list(); build(); }
 function find() { S.home = S.homeList[+$('home').value || 0]; if (!S.home) return fail('This file has too little data for that year.'); S.all = findTrips(S.D, +$('year').value, S.home, S.places); const far = S.all.filter(t => t.max >= 60).length; $('min').value = far >= 6 ? '60' : '25'; pickTrips(); }
@@ -49,7 +67,7 @@ async function open(files) {
   } catch (e) { console.warn(e); fail(e.message === 'format' ? "This file isn't a Google Timeline export. Look for Timeline.json on Android or location-history.json on iPhone." : e.message === 'empty' ? 'This Timeline file is empty. Timeline may have been switched off on that phone. You can type your trips instead.' : e instanceof SyntaxError ? "This file couldn't be read. It may be incomplete, so try exporting it again." : 'Something went wrong while reading this file. Please try again, or type your trips instead.'); }
   $('pick').textContent = 'Choose file'; $('file').value = '';
 }
-function editor() { show('start', false); show('edit', true); document.querySelector('.stage').classList.add('busy'); show('adder', S.hand); show('homeL', !S.hand); show('minL', !S.hand); show('datesL', !S.hand); $('head').textContent = S.hand ? 'Your trips' : 'We found your trips'; document.getElementById('make').scrollIntoView({ block: 'start' }); }
+function editor() { show('start', false); show('edit', true); document.querySelector('.stage').classList.add('busy'); show('adder', S.hand); show('homeL', !S.hand); show('minL', !S.hand); show('datesL', !S.hand); show('routeHelp', !S.hand); $('head').textContent = S.hand ? 'Your trips' : 'We found your trips'; document.getElementById('make').scrollIntoView({ block: 'start' }); }
 $('file').onchange = e => open([...e.target.files]);
 $('pick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
 const drop = $('drop'); for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); drop.classList.add('on'); }); for (const n of ['dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); drop.classList.remove('on'); }); addEventListener('drop', e => open([...e.dataTransfer.files]));

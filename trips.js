@@ -216,9 +216,42 @@ export function findTrips(D, year, home, places) {
       }
       r = n;
     }
-    finish(t, r);
+    t.route = r; finish(t, r);
   }
   return T;
+}
+// Take a trip through towns the visitor names, to correct stretches Google did not record. Only long straight
+// stretches change, on the way there and on the way back. Returns the positions of towns that fit neither.
+export function reroute(t, vias) {
+  const r = t.route, S = t.stops[0].p, add = new Map(), missed = [];
+  let f = 0; r.forEach((q, i) => { if (hv(q[1], S) < hv(r[f][1], S)) f = i; });
+  const flown = (a, b) => t.acts.some(c => c[2] === 'Air' && c[0] < b[0] && c[1] > a[0]);
+  vias.forEach((v, n) => {
+    let fits = false;
+    for (const [from, to] of [[1, f], [f + 1, r.length - 1]]) {
+      let best = 0, bd = Infinity;
+      for (let i = from; i <= to; i++) {
+        const a = r[i - 1], b = r[i], c = hv(a[1], b[1]), d = hv(a[1], v) + hv(v, b[1]) - c; // d: the detour
+        if (c > 15 && d < bd && d <= Math.max(40, c / 2) && !flown(a, b)) { best = i; bd = d; }
+      }
+      if (best) { (add.get(best) || add.set(best, []).get(best)).push(v); fits = true; }
+    }
+    if (!fits) missed.push(n);
+  });
+  const out = [r[0]];
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1], b = r[i], towns = add.get(i);
+    if (!towns) { out.push(b); continue; }
+    const W = [a[1], ...towns.sort((x, y) => hv(a[1], x) - hv(a[1], y)), b[1]], total = len(W) || 1;
+    let done = 0;
+    for (let j = 1; j < W.length; j++) {
+      const leg = hv(W[j - 1], W[j]);
+      for (let u = 1; u <= 6; u++) out.push([a[0] + (b[0] - a[0]) * (done + leg * u / 6) / total, [0, 1].map(k => W[j - 1][k] + (W[j][k] - W[j - 1][k]) * u / 6)]);
+      done += leg;
+    }
+  }
+  finish(t, out);
+  return missed;
 }
 // smooth the line, put a point on every km and work out the travel mode along it
 export function finish(t, r) {
