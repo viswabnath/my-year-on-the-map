@@ -1,0 +1,17 @@
+# Real location history must never be committed.
+Timeline*.json
+timeline*.json
+location-history*.json
+Location-History*.json
+Records*.json
+# old Google Takeout monthly files, such as 2024_JANUARY.json
+20[0-9][0-9]_*.json
+Takeout/
+*.zip
+
+# local files
+.DS_Store
+.vercel
+.claude/settings.local.json
+.code-review-graph/
+node_modules/
