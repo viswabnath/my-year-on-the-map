@@ -1,0 +1,9 @@
+test/
+fixtures/
+CLAUDE.md
+TESTING.md
+.claude/
+.code-review-graph/
+Timeline*.json
+location-history*.json
+Records*.json

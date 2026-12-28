@@ -57,7 +57,35 @@ export function readTimeline(files) {
   D.off ??= -new Date().getTimezoneOffset();
   for (const k of ['pts', 'raw']) D[k] = D[k].filter(q => q[0] > 0).sort((a, b) => a[0] - b[0]);
   D.acts.sort((a, b) => a.a - b.a); D.vis.sort((a, b) => a.a - b.a);
+  dropJumps(D);
   return D;
+}
+/* ---------- GPS jumps ---------- */
+// A jump is a fix far from where the person was, left again straight away. It is removed here,
+// before home or trips are worked out. A real flight stays: it does not come back within two hours.
+const FAST = 200, WILD = 1000; // km/h: faster than any road or train here, and faster than any plane
+function dropJumps(D) {
+  const L = D.pts.concat(D.raw).sort((a, b) => a[0] - b[0]), n = L.length;
+  if (n < 3) return;
+  const bad = new Set(), key = (t, p) => t + ',' + p, drop = i => bad.add(key(...L[i]));
+  const speed = (i, j) => hv(L[i][1], L[j][1]) / (Math.max(L[j][0] - L[i][0], 60) / 3600);
+  let g = 0; // the last point we trust
+  if (speed(0, 1) > WILD && speed(1, 2) < FAST) { drop(0); g = 1; }
+  for (let i = g + 1; i < n; i++) {
+    const d = hv(L[g][1], L[i][1]);
+    if (d > 5) for (let j = i + 1; j < n && L[j][0] - L[i][0] <= 7200; j++) {
+      if (hv(L[g][1], L[j][1]) >= d / 4) continue;
+      const out = speed(g, i), back = speed(j - 1, j);
+      if (Math.max(out, back) > WILD || Math.min(out, back) > FAST) while (i < j) drop(i++);
+      break;
+    }
+    g = i;
+  }
+  if (speed(n - 2, n - 1) > WILD && speed(n - 3, n - 2) < FAST) drop(n - 1);
+  if (!bad.size) return;
+  D.pts = D.pts.filter(q => !bad.has(key(...q))); D.raw = D.raw.filter(q => !bad.has(key(...q)));
+  D.acts = D.acts.filter(c => !bad.has(key(c.a, c.A)) && !bad.has(key(c.b, c.B)));
+  D.vis = D.vis.filter(v => !bad.has(key(v.a, v.p)));
 }
 const local = (t, off) => new Date((t + off * 60) * 1000);
 export const years = D => { const c = {}; for (const q of D.pts) { const y = local(q[0], D.off).getUTCFullYear(); c[y] = (c[y] || 0) + 1; } return Object.keys(c).filter(y => c[y] > 20).map(Number).sort((a, b) => b - a); };
@@ -85,7 +113,8 @@ export class Places {
       const s = d - 4 * Math.log10(q.pop); if (d < 70 && s < bs) { bs = s; best = q; }
     }
     if (metro && (md < 27)) return metro;
-    if (!best) return { n: Math.abs(p[0]).toFixed(1) + '°' + (p[0] < 0 ? 'S' : 'N') + ' ' + Math.abs(p[1]).toFixed(1) + '°' + (p[1] < 0 ? 'W' : 'E'), p, d: 0 };
+    // no town within reach: keep about 11 km of precision, so the exact spot (perhaps a house) is never used
+    if (!best) return { n: Math.abs(p[0]).toFixed(1) + '°' + (p[0] < 0 ? 'S' : 'N') + ' ' + Math.abs(p[1]).toFixed(1) + '°' + (p[1] < 0 ? 'W' : 'E'), p: [+p[0].toFixed(1), +p[1].toFixed(1)], d: 0 };
     return best;
   }
   search(t) { t = t.trim().toLowerCase(); if (t.length < 2) return []; return this.all.filter(q => q.n.toLowerCase().startsWith(t)).sort((a, b) => b.pop - a.pop).slice(0, 7); }
