@@ -184,7 +184,7 @@ export function findTrips(D, year, home, places) {
       const ia = [], ib = []; s0.forEach((q, i) => { if (Math.abs(q[0] - A[0]) < .08 && hv(q, A) < 7) ia.push(i); if (Math.abs(q[0] - B[0]) < .08 && hv(q, B) < 7) ib.push(i); });
       if (!ia.length || !ib.length) continue;
       for (const i of ia) for (const dir of [1, -1]) {
-        const j = dir > 0 ? ib.find(j => j > i + 1) : ib.findLast(j => j < i - 1); if (j == null) continue;
+        const j = dir > 0 ? ib.find(j => j > i + 1) : [...ib].reverse().find(j => j < i - 1); if (j == null) continue;
         const s = dir > 0 ? s0.slice(i, j + 1) : s0.slice(j, i + 1).reverse(); if (len(s) > 1.4 * c) continue;
         let g = 0; for (let k = 1; k < s.length; k++) g = Math.max(g, hv(s[k - 1], s[k])); if (g < bg) { bg = g; best = s; }
       }
