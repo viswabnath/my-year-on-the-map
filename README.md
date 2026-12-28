@@ -15,6 +15,12 @@ Or push the folder to GitHub and import it in Vercel with the framework preset "
 
 Opening index.html directly from the folder does not work, because browsers block modules and data files there.
 
+## Test it
+
+    node --test
+
+Needs Node 22.12 or later. Test data is made up, in fixtures/. TESTING.md is the checklist for real phones.
+
 ## Files
 
 - index.html: page, styles, Android and iPhone steps, privacy text
