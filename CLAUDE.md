@@ -24,6 +24,6 @@ OneMark is a unit of Sintry Creative Technologies Private Limited. The white log
 ## Working here
 
 - Show a short plan before each phase. Make small commits. Show screenshots of visual changes. Ask when scope or design is unclear.
-- Ask before deploying.
+- Ask before deploying. Pushing to `main` on GitHub deploys to production, so work on a branch and merge only after approval.
 - Run: `python3 -I -m http.server 8765 --bind 127.0.0.1` in this folder.
 - Test: `node --test` (Node 22.12 or later, no dependencies).
