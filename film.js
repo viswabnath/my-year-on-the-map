@@ -214,6 +214,7 @@ export class Film {
       const gp = NT > 40 ? 1 : NT > 12 ? 4 : 8, bw = (W - 150 - (NT - 1) * gp) / NT; for (let j = 0; j < NT; j++) { const x0 = 74 + j * (bw + gp), q = j < i ? 1 : j === i ? u : 0; c.globalAlpha = .22 * a; c.fillStyle = '#fff'; c.fillRect(x0, 1574, bw, 9); if (q) { c.globalAlpha = a; c.fillStyle = this.col[j]; c.fillRect(x0, 1574, bw * q, 9); } } c.globalAlpha = 1;
     }
     if (oe > 0) this.closing(c, f, oe, X);
+    if (oe > 0) text(c, W / 2, 1840, 'Made by OneMark · onemark.co.in', 28, { a: .85 * oe, al: 'center', w: 500 }); // closing map only
     text(c, W / 2, 1880, 'Imagery: NASA Blue Marble   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
   }
   closing(c, f, oe, X) {
