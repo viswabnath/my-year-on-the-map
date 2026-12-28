@@ -7,7 +7,7 @@ Static site, no build step. See README.md for the file list.
 
 1. The visitor's Timeline file never leaves their device. No uploads, and no analytics that capture locations, place names or file contents.
 2. Trips start and end at the town centre, never at the person's house.
-3. Use only free map imagery and keep the NASA, FreeTiler and GeoNames credits.
+3. Use only free map imagery and keep the NASA, FreeTiler and GeoNames credits. Road and rail routes come from OpenStreetMap: keep its credit and the ODbL note.
 4. Keep it static, with plain JavaScript modules and no framework, unless there is a strong reason to change.
 5. It must work well on ordinary Android phones and iPhones, not only laptops.
 6. Never commit a real Timeline file. Use made-up data for tests.

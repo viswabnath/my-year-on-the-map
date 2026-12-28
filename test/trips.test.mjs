@@ -206,3 +206,52 @@ test('a typed trip is ordered by its month, and flagged when it repeats another'
   assert.equal(sameTrip(make(3, 3, { n: 'Delhi', p: [28.61, 77.21] }), [file], 330), undefined);
 });
 
+/* roads and railways */
+// a real route has a point every few km
+const dense = W => W.slice(1).flatMap((q, j) => Array.from({ length: 40 }, (_, u) => [0, 1].map(k => W[j][k] + (q[k] - W[j][k]) * u / 40))).concat([W.at(-1)]);
+// writes the file format that route.js reads, for a single line through the points given
+function network(points) {
+  const out = [78, 69, 84, 49], u32 = v => out.push(v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24);
+  const put = v => { v = v >= 0 ? v * 2 : -v * 2 - 1; while (v > 127) { out.push(v % 128 + 128); v = Math.floor(v / 128); } out.push(v); };
+  const q = points.map(([lat, lon]) => [Math.round(lon * 1e4), Math.round(lat * 1e4)]);
+  u32(q.length); u32(q.length - 1);
+  let x = 0, y = 0; for (const [a, b] of q) { put(a - x); put(b - y); x = a; y = b; }
+  for (let i = 0; i < q.length - 1; i++) { put(i ? 1 : 0); put(1); put(0); }
+  return new Uint8Array(out).buffer;
+}
+
+test('a route follows the line, and there is none where the line does not go', async () => {
+  const { loadNet, route } = await import('../route.js');
+  const net = loadNet(network([[13, 80], [14, 80], [15, 80], [15, 81], [15, 82]]));
+  const way = route(net, [13.01, 80], [15, 81.99]);
+  assert.ok(way.pts.some(p => Math.abs(p[0] - 15) < .001 && Math.abs(p[1] - 80) < .001), 'turns at the corner');
+  assert.ok(way.km > hv([13, 80], [15, 82]));
+  assert.equal(route(net, [13, 80], [20, 77]), null);
+});
+
+test('typed and unrecorded stretches use a router, flights never do', async () => {
+  const home = { name: 'Home', city: [13, 80] }, far = { n: 'Far', p: [15, 82] }, asked = [];
+  const router = (A, B, mode) => { asked.push(mode); return dense([A, [15, 80], B]); };
+  const rail = handTrip(0, 2026, home, far, 'Train', [], 0, router);
+  assert.ok(rail.osm && nearest(rail.p, [15, 80]) < 15);
+  const air = handTrip(1, 2026, home, far, 'Air', [], 0, router);
+  assert.ok(!air.osm && nearest(air.p, [15, 80]) > 50);
+  assert.deepEqual(asked, ['Train']);
+  const none = handTrip(2, 2026, home, far, 'Road', [], 0, () => null);
+  assert.ok(!none.osm);
+
+  const t = gapTrip(), before = t.km;
+  reroute(t, [], (A, B) => dense([A, [17.9, 79.6], B]));
+  assert.ok(t.osm && t.km > before && nearest(t.p, [17.9, 79.6]) < 15);
+  reroute(t, []);
+  assert.ok(!t.osm && Math.abs(t.km - before) < .01);
+});
+
+test('the shipped rail map takes Chennai to Visakhapatnam along the coast', async () => {
+  const { loadNet, route } = await import('../route.js');
+  const { readFileSync } = await import('node:fs'), { gunzipSync } = await import('node:zlib');
+  const net = loadNet(new Uint8Array(gunzipSync(readFileSync(new URL('../map/rail-2612.net.gz', import.meta.url)))).buffer);
+  const way = route(net, [13.0878, 80.2785], [17.6868, 83.2185]);
+  assert.ok(way.km > 700 && way.km < 850, String(way.km));
+});
+

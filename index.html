@@ -90,7 +90,7 @@ nav{display:flex;gap:28px}nav a{text-decoration:none;font-size:15px;line-height:
       <div class="pop"><label class="note" for="vq">Going through (optional, add before the place)</label><input id="vq" autocomplete="off" placeholder="A town on the way"><ul id="vl" hidden></ul></div>
       <p class="row" id="vias" hidden><span class="note" id="viaText"></span><button id="viaClear" type="button">Clear</button></p>
       <div class="f"><div class="pop"><label class="note" for="tq">Where you went</label><input id="tq" autocomplete="off" placeholder="Start typing a place"><ul id="tl" hidden></ul></div><label class="note">How<select id="tm"><option>Road</option><option>Train</option><option>Air</option><option>Boat</option></select></label><label class="note">When (optional)<select id="tw"><option value="">Not sure</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label></div>
-      <p class="note">Pick a place from the list to add it. Typed trips are drawn as simple lines, so the km is an estimate. If a line crosses the sea, add a town on the way first.</p>
+      <p class="note">Pick a place from the list to add it. Road and train trips follow main roads and railway lines where we know the way, so the km is an estimate. If you went a different way, add a town on the way first.</p>
     </div>
     <div class="set">
       <label for="title">Title<input id="title" maxlength="26" value="My travels"></label>
@@ -101,7 +101,7 @@ nav{display:flex;gap:28px}nav a{text-decoration:none;font-size:15px;line-height:
       <label for="dates" id="datesL">Dates in the video<select id="dates"><option value="">Hide</option><option value="1">Show dates</option></select></label>
     </div>
     <h3>Check the names and travel modes</h3>
-    <p class="note">Names are worked out from map points and can be wrong. Tap a name to change it, or untick a trip to leave it out. Auto uses the travel mode Google recorded.<span id="routeHelp"> If a line cuts across the sea or takes the wrong way, add a town you passed through.</span></p>
+    <p class="note">Names are worked out from map points and can be wrong. Tap a name to change it, or untick a trip to leave it out. Auto uses the travel mode Google recorded.<span id="routeHelp"> Where a journey was not recorded, the line follows the likely road or railway. If it took the wrong way, add a town you passed through.</span></p>
     <ul id="list"></ul>
     <div class="row"><button id="more" type="button" hidden>Add a trip that's missing</button><label class="btn" id="addFile" for="file" tabindex="0" role="button" hidden>Add my Timeline file</label></div>
     <div class="row" style="margin-top:18px"><button class="go" id="make1" type="button">Make my video</button><select id="size" aria-label="Video quality" style="width:auto"><option value="">Full HD</option><option value="1">Smaller file, 720p</option></select><button id="again" type="button">Start again</button></div>
@@ -138,7 +138,7 @@ nav{display:flex;gap:28px}nav a{text-decoration:none;font-size:15px;line-height:
 <div class="two" style="margin-top:22px">
 <div><h3>What happens to the file</h3><p style="margin-top:8px">It is opened by your browser, on your device. This site has no database and no upload, so nobody here can see where you have been. Close the page and it is gone. Don't take our word for it: <a href="https://github.com/viswabnath/my-year-on-the-map" target="_blank" rel="noopener">the code is public</a>.</p></div>
 <div><h3>What the video shows</h3><p style="margin-top:8px">Trips start and end at the centre of your home town, never at your house. Movement inside your town is left out. Check the preview before you post, and hide dates if you prefer.</p></div>
-<div><h3>What does leave your device</h3><p style="margin-top:8px">Map pictures for India come with this site. For places outside India they are fetched from GitHub or the jsDelivr file host, which can see which map squares were asked for, but not your file. Fonts load from Google Fonts.</p></div>
+<div><h3>What does leave your device</h3><p style="margin-top:8px">Map pictures for India come with this site. For places outside India they are fetched from GitHub or the jsDelivr file host, which can see which map squares were asked for, but not your file. Road and rail routes are worked out on your device. Fonts load from Google Fonts.</p></div>
 </div></div></section>
 </main>
 <style>
@@ -155,7 +155,7 @@ nav{display:flex;gap:28px}nav a{text-decoration:none;font-size:15px;line-height:
 <div class="col"><h2>This site</h2><ul><li><a href="#android">Android steps</a></li><li><a href="#iphone">iPhone steps</a></li><li><a href="#private">Privacy</a></li><li><a href="https://github.com/viswabnath/my-year-on-the-map" target="_blank" rel="noopener">Code on GitHub</a></li></ul></div>
 <div class="col"><h2>OneMark</h2><ul><li><a href="https://onemark.co.in/" target="_blank" rel="noopener">onemark.co.in</a></li><li><a href="https://www.instagram.com/onemark.digi" target="_blank" rel="noopener">Instagram</a></li></ul></div>
 </div>
-<div class="legal"><p>Satellite pictures: NASA Blue Marble, through FreeTiler. Place names: GeoNames, CC BY 4.0. MP4 writer: mp4-muxer.</p><p>© 2026 OneMark. Free and open source. Not connected with Google. Distances are estimates.</p></div>
+<div class="legal"><p>Satellite pictures: NASA Blue Marble, through FreeTiler. Place names: GeoNames, CC BY 4.0. Roads and railways: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, ODbL. MP4 writer: mp4-muxer.</p><p>© 2026 OneMark. Free and open source. Not connected with Google. Distances are estimates.</p></div>
 </div></footer>
 <script type="module" src="app.js"></script>
 </body>

@@ -219,7 +219,7 @@ export class Film {
     if (oe > 0) this.closing(c, f, oe, X);
     if (oe > 0) text(c, W / 2, 1650, 'Follow @onemark.digi', 32, { a: oe, al: 'center', w: 500, halo: 5 });
     this.watermark(c);
-    text(c, W / 2, 1880, 'Imagery: NASA Blue Marble, FreeTiler   Places: GeoNames', 22, { a: .6, al: 'center', w: 400 });
+    text(c, W / 2, 1880, 'Imagery: NASA Blue Marble, FreeTiler   Places: GeoNames' + (T.some(t => t.t.osm) ? '   Roads: © OpenStreetMap contributors' : ''), 22, { a: .6, al: 'center', w: 400 });
   }
   watermark(c) { // OneMark, faded, on every frame above the map credits; the company name is drawn as text so it stays readable
     text(c, W / 2, 1712, 'Video made with the help of', 26, { a: .85, al: 'center', w: 500, halo: 5 });

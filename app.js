@@ -1,5 +1,6 @@
-import { readTimeline, years, defaultYear, homes, findTrips, reroute, handTrip, sameTrip, Places, rangeText, modeText, MON } from './trips.js';
+import { readTimeline, years, defaultYear, homes, findTrips, reroute, handTrip, networks, sameTrip, Places, rangeText, modeText, MON } from './trips.js';
 import { Film, makeVideo, palette, W, H, FPS } from './film.js';
+import { loadNet, route } from './route.js';
 const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d', { alpha: false }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { D: null, places: null, homeList: [], home: null, trips: [], all: [], extra: [], hand: false, film: null, f: 0, on: false, job: 0, sample: true, blob: null, off: 0 };
 const show = (id, v) => { $(id).hidden = !v; };
@@ -25,6 +26,28 @@ async function build() {
 }
 function fresh() { show('out', false); show('vid', false); show('cv', true); show('bar', true); $('vid').pause(); if (S.blob) { URL.revokeObjectURL($('vid').src); $('vid').removeAttribute('src'); S.blob = null; } }
 
+/* ---------- roads and railways, fetched only when a trip needs them ---------- */
+const FILES = { Road: 'map/road-2612.net.gz', Train: 'map/rail-2612.net.gz' }, nets = {}, ways = new Map();
+function router(A, B, mode, limit) {
+  if (!nets[mode]) return null;
+  const k = [mode, ...A, ...B, limit].join(); if (!ways.has(k)) ways.set(k, route(nets[mode], A, B, { limit })?.pts ?? null);
+  return ways.get(k);
+}
+async function network(mode) {
+  const r = await fetch(FILES[mode]); if (!r.ok) throw new Error('network ' + r.status);
+  let b = await r.arrayBuffer(); const u = new Uint8Array(b, 0, 2);
+  if (u[0] === 31 && u[1] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); // still packed
+  return loadNet(b);
+}
+// draw the current trips along roads and rail, one request at a time. Without the files the lines stay simple
+let laying = Promise.resolve();
+const lay = () => (laying = laying.then(async () => {
+  const want = new Set(S.trips.flatMap(t => [...networks(t)])); if (!want.size) return;
+  for (const m of want) if (!nets[m]) { $('tag').textContent = 'Loading roads and railways'; nets[m] = await network(m); }
+  for (const t of S.trips) { if (t.hand) Object.assign(t, remake(t)); else reroute(t, (t.vias || []).map(q => q.p), router); await new Promise(r => setTimeout(r)); }
+  [...$('list').children].forEach((li, i) => { li.querySelector(':scope > span').textContent = Math.round(S.trips[i].km).toLocaleString('en-IN') + ' km'; }); numbers(); await build();
+}).catch(e => { console.warn(e); return build(); }));
+
 /* ---------- the trip list ---------- */
 function numbers() { const T = live(); $('sN').textContent = T.length; $('sK').textContent = Math.floor(T.reduce((s, t) => s + t.km, 0)).toLocaleString('en-IN'); $('sP').textContent = new Set(T.flatMap(t => t.name.split(' + '))).size; colours(); }
 function colours() { const c = palette(live().length); let n = 0; [...$('list').children].forEach((li, i) => { const t = S.trips[i]; li.className = t.keep ? '' : 'off'; li.querySelector('i').style.background = t.keep ? c[n++] : 'transparent'; const w = li.querySelector('.dup'); if (w) { const u = t.keep && sameTrip(t, S.trips, S.off); w.textContent = u ? `You already have a trip to ${u.name}${u.hand ? '' : ', ' + rangeText(u.a, u.b, S.off)}. Untick one if it's the same journey.` : t.name === S.home?.name ? "That's your home town, so untick this one." : ''; w.hidden = !w.textContent; } }); }
@@ -34,7 +57,7 @@ function list() {
     k.setAttribute('aria-label', 'Include ' + t.name); nm.setAttribute('aria-label', 'Name of trip ' + (i + 1)); md.setAttribute('aria-label', 'Travel mode for ' + t.name);
     for (const m of t.hand ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(m, m)); md.value = t.mode || 'Auto';
     const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') + (t.month ? ', ' + MON[t.month - 1] : '') + (S.hand ? '' : ', added by you') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase() + (t.through ? ' via ' + t.through : ''); }; const dist = () => { km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km'; }; sub(); dist();
-    k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); };
+    k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); lay(); };
     box.append(nm, sm); li.append(k, bar, box, md, km); if (!t.hand) li.append(routeFix(t, i, () => { sub(); dist(); numbers(); later(); })); else li.append(Object.assign(document.createElement('p'), { className: 'dup', role: 'status', hidden: true })); return li;
   }));
 }
@@ -45,10 +68,10 @@ function routeFix(t, i, changed) {
   const [open, undo, pop, msg] = box.children, inp = pop.querySelector('input');
   inp.setAttribute('aria-label', 'Town on the way to ' + t.name);
   const apply = () => {
-    const missed = reroute(t, (t.vias || []).map(q => q.p)), bad = missed.map(n => t.vias[n].n);
+    const missed = reroute(t, (t.vias || []).map(q => q.p), router), bad = missed.map(n => t.vias[n].n);
     if (bad.length) t.vias = t.vias.filter((_, n) => !missed.includes(n));
     t.through = (t.vias || []).map(q => q.n).join(', '); undo.hidden = !t.through;
-    msg.textContent = bad.length ? `${bad.join(', ')} doesn't fit a gap in this trip, so the recorded line stays.` : ''; msg.hidden = !bad.length; changed();
+    msg.textContent = bad.length ? `${bad.join(', ')} doesn't fit a gap in this trip, so the recorded line stays.` : ''; msg.hidden = !bad.length; changed(); lay();
   };
   open.onclick = () => { pop.hidden = !pop.hidden; open.setAttribute('aria-expanded', !pop.hidden); if (!pop.hidden) inp.focus(); };
   undo.onclick = () => { t.vias = []; apply(); };
@@ -57,12 +80,12 @@ function routeFix(t, i, changed) {
   return box;
 }
 // typed trips are made again when the home town changes, and in typing-only mode when the year does
-const remake = t => Object.assign(handTrip(t.seq, S.hand ? +$('year').value : t.year, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via, t.month), { keep: t.keep, through: t.through });
+const remake = t => Object.assign(handTrip(t.seq, S.hand ? +$('year').value : t.year, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via, t.month, router), { keep: t.keep, through: t.through });
 function pickTrips() {
   const min = +$('min').value, year = +$('year').value, found = S.hand ? [] : S.all.filter(t => t.max >= min); for (const t of found) t.keep ??= true;
   S.trips = [...found, ...S.extra.filter(t => t.year === year)].sort((a, b) => a.a - b.a);
   const other = [...new Set(S.extra.filter(t => t.year !== year).map(t => t.year))];
-  fail(!S.hand && !S.trips.length ? 'No trips that far from home in this file. Try a shorter distance, another year, or another home town.' : other.length ? `Some trips you added are for ${other.join(' and ')}. Choose that year to see them.` : ''); list(); numbers(); build();
+  fail(!S.hand && !S.trips.length ? 'No trips that far from home in this file. Try a shorter distance, another year, or another home town.' : other.length ? `Some trips you added are for ${other.join(' and ')}. Choose that year to see them.` : ''); list(); numbers(); build(); lay();
 }
 function find() { S.home = S.homeList[+$('home').value || 0]; if (!S.home) return fail('This file has too little data for that year.'); S.all = findTrips(S.D, +$('year').value, S.home, S.places); S.extra = S.extra.map(remake); const far = S.all.filter(t => t.max >= 60).length; $('min').value = far >= 6 ? '60' : '25'; pickTrips(); }
 function setYear() { const year = +$('year').value; S.homeList = homes(S.D, year, S.places); if (!S.homeList.length && S.home && S.extra.some(t => t.year === year)) S.homeList = [S.home]; $('home').replaceChildren(...S.homeList.map((h, i) => new Option(h.name, i))); find(); }
@@ -94,13 +117,13 @@ let vias = [];
 const showVias = () => { $('viaText').textContent = 'Going through ' + vias.map(q => q.n).join(', '); show('vias', !!vias.length); };
 suggest($('vq'), $('vl'), q => { vias.push(q); $('vq').value = ''; showVias(); $('tq').focus(); });
 $('viaClear').onclick = () => { vias = []; showVias(); };
-suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.extra.push(Object.assign(handTrip(S.extra.length, +$('year').value, S.home, q, $('tm').value, vias.map(v => v.p), +$('tw').value), { keep: true, through: vias.map(v => v.n).join(', ') })); vias = []; showVias(); $('tq').value = $('tw').value = ''; pickTrips(); $('tq').focus(); });
+suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.extra.push(Object.assign(handTrip(S.extra.length, +$('year').value, S.home, q, $('tm').value, vias.map(v => v.p), +$('tw').value, router), { keep: true, through: vias.map(v => v.n).join(', ') })); vias = []; showVias(); $('tq').value = $('tw').value = ''; pickTrips(); $('tq').focus(); });
 
 /* ---------- making and saving ---------- */
 let stop = false, lock = null;
 $('cancel').onclick = () => { stop = true; };
 $('make1').onclick = async () => {
-  clearTimeout(wait); await build(); const film = S.film; if (!film) return; run(false); stop = false; fail(''); show('work', true); $('make1').disabled = true; const t0 = performance.now(); try { lock = await navigator.wakeLock?.request('screen'); } catch { }
+  clearTimeout(wait); await laying; await build(); const film = S.film; if (!film) return; run(false); stop = false; fail(''); show('work', true); $('make1').disabled = true; const t0 = performance.now(); try { lock = await navigator.wakeLock?.request('screen'); } catch { }
   try {
     const b = await makeVideo(film, !!$('size').value, p => { $('pg').value = p; const s = (performance.now() - t0) / 1000, l = p > .04 ? s / p - s : 0; $('pt').textContent = `${Math.round(p * 100)}%` + (l ? `, about ${l > 90 ? Math.round(l / 60) + ' minutes' : Math.max(1, Math.round(l)) + ' seconds'} left` : ''); }, () => stop);
     if (b) { S.blob = b; $('vid').src = URL.createObjectURL(b); show('vid', true); show('cv', false); show('bar', false); $('tag').textContent = `${(b.size / 1e6).toFixed(0)} MB, ${b.type === 'video/mp4' ? 'MP4' : 'WebM'}`; $('cap').value = caption(); saving(); show('out', true); $('out').scrollIntoView({ block: 'nearest' }); }

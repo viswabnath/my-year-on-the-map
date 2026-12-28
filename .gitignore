@@ -15,3 +15,5 @@ Takeout/
 .claude/settings.local.json
 .code-review-graph/
 node_modules/
+*.pbf
+*.geojsonseq
