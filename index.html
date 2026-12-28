@@ -84,8 +84,10 @@ nav{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;padding:16px max
     <div class="add" id="adder" hidden>
       <h3>Add your trips</h3>
       <div class="pop"><label class="note" for="hq">Your home town</label><input id="hq" autocomplete="off" placeholder="Start typing a town"><ul id="hl" hidden></ul></div>
+      <div class="pop"><label class="note" for="vq">Going through (optional, add before the place)</label><input id="vq" autocomplete="off" placeholder="A town on the way"><ul id="vl" hidden></ul></div>
+      <p class="row" id="vias" hidden><span class="note" id="viaText"></span><button id="viaClear" type="button">Clear</button></p>
       <div class="f"><div class="pop"><label class="note" for="tq">Where you went</label><input id="tq" autocomplete="off" placeholder="Start typing a place"><ul id="tl" hidden></ul></div><label class="note">How<select id="tm"><option>Road</option><option>Train</option><option>Air</option><option>Boat</option></select></label></div>
-      <p class="note">Pick a place from the list to add it. Typed trips are drawn as simple lines, so the km is a straight-line estimate.</p>
+      <p class="note">Pick a place from the list to add it. Typed trips are drawn as simple lines, so the km is an estimate. If a line crosses the sea, add a town on the way first.</p>
     </div>
     <div class="set">
       <label for="title">Title<input id="title" maxlength="26" value="My travels"></label>

@@ -33,7 +33,7 @@ function list() {
     const li = document.createElement('li'), k = Object.assign(document.createElement('input'), { type: 'checkbox', checked: t.keep, id: 'k' + i }), bar = document.createElement('i'), box = document.createElement('div'), nm = Object.assign(document.createElement('input'), { value: t.name, maxLength: 40, id: 'n' + i }), sm = document.createElement('small'), md = Object.assign(document.createElement('select'), { id: 'm' + i }), km = document.createElement('span');
     k.setAttribute('aria-label', 'Include ' + t.name); nm.setAttribute('aria-label', 'Name of trip ' + (i + 1)); md.setAttribute('aria-label', 'Travel mode for ' + t.name);
     for (const m of t.hand ? ['Road', 'Train', 'Air', 'Boat'] : ['Auto', 'Road', 'Train', 'Air', 'Boat']) md.append(new Option(m, m)); md.value = t.mode || 'Auto';
-    const sub = () => { sm.textContent = t.hand ? modeText(t) : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase(); }; sub(); km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km';
+    const sub = () => { sm.textContent = t.hand ? modeText(t) + (t.through ? ' via ' + t.through : '') : rangeText(t.a, t.b, S.off) + ', ' + modeText(t).toLowerCase(); }; sub(); km.textContent = Math.round(t.km).toLocaleString('en-IN') + ' km';
     k.onchange = () => { t.keep = k.checked; colours(); later(); }; nm.onchange = () => { const v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; if (t.stops.length === 1) t.stops[0].n = v; later(); }; md.onchange = () => { t.mode = md.value; sub(); later(); };
     box.append(nm, sm); li.append(k, bar, box, md, km); return li;
   }));
@@ -63,8 +63,12 @@ function suggest(inp, ul, pick) {
   inp.oninput = draw; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ul.querySelector('button')?.click(); } if (e.key === 'Escape') ul.hidden = true; }; addEventListener('click', e => { if (!inp.parentElement.contains(e.target)) ul.hidden = true; });
 }
 const names = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch { return null; } })(), country = c => names?.of(c) || c;
-suggest($('hq'), $('hl'), q => { S.home = { name: q.n, city: q.p, p: q.p }; $('hq').value = q.n; S.trips = S.trips.map((t, i) => Object.assign(handTrip(i, +$('year').value, S.home, { n: t.name, p: t.stops[0].p }, t.mode), { keep: t.keep })); list(); build(); $('tq').focus(); });
-suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.trips.push(Object.assign(handTrip(S.trips.length, +$('year').value, S.home, q, $('tm').value), { keep: true })); $('tq').value = ''; list(); later(); numbers(); $('tq').focus(); });
+suggest($('hq'), $('hl'), q => { S.home = { name: q.n, city: q.p, p: q.p }; $('hq').value = q.n; S.trips = S.trips.map((t, i) => Object.assign(handTrip(i, +$('year').value, S.home, { n: t.name, p: t.stops[0].p }, t.mode, t.via), { keep: t.keep, through: t.through })); list(); build(); $('tq').focus(); });
+let vias = [];
+const showVias = () => { $('viaText').textContent = 'Going through ' + vias.map(q => q.n).join(', '); show('vias', !!vias.length); };
+suggest($('vq'), $('vl'), q => { vias.push(q); $('vq').value = ''; showVias(); $('tq').focus(); });
+$('viaClear').onclick = () => { vias = []; showVias(); };
+suggest($('tq'), $('tl'), q => { if (!S.home) { fail('Choose your home town first.'); $('hq').focus(); return; } fail(''); if (q.n === S.home.name) return fail('That is your home town. Pick a place you travelled to.'); S.trips.push(Object.assign(handTrip(S.trips.length, +$('year').value, S.home, q, $('tm').value, vias.map(v => v.p)), { keep: true, through: vias.map(v => v.n).join(', ') })); vias = []; showVias(); $('tq').value = ''; list(); later(); numbers(); $('tq').focus(); });
 
 /* ---------- making and saving ---------- */
 let stop = false, lock = null;

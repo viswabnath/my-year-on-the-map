@@ -247,9 +247,13 @@ export const modeText = t => { const [o, b] = legs(t).map(x => x.toLowerCase());
 export function handTrip(i, year, home, place, mode, via = []) {
   const A = home.city, B = place.p, arc = (P, Q, s) => { // a gentle bend, so the way back is visible
     const o = []; const k = mode === 'Air' ? .12 : .05; const n = 24; for (let j = 0; j <= n; j++) { const u = j / n, w = Math.sin(Math.PI * u) * k * s; o.push([P[0] + (Q[0] - P[0]) * u + (Q[1] - P[1]) * w, P[1] + (Q[1] - P[1]) * u - (Q[0] - P[0]) * w]); } return o; };
-  let pts = arc(A, B, 1);
-  if (via.length) { let L = [A, ...via, B]; for (let s = 0; s < 4; s++) { const Y = [L[0]]; for (let j = 1; j < L.length; j++) for (const u of [.25, .75]) Y.push([0, 1].map(k => L[j - 1][k] + (L[j][k] - L[j - 1][k]) * u)); Y.push(L.at(-1)); L = Y; } pts = L; }
-  const back = arc(B, A, 1).slice(1); pts = pts.concat(back);
+  let pts;
+  if (via.length) { // through the towns given, both ways. Legs are split first, so rounding stays close to each town
+    const W = [A, ...via, B]; let L = [A];
+    for (let j = 1; j < W.length; j++) for (let u = 1; u <= 4; u++) L.push([0, 1].map(k => W[j - 1][k] + (W[j][k] - W[j - 1][k]) * u / 4));
+    for (let s = 0; s < 3; s++) { const Y = [L[0]]; for (let j = 1; j < L.length; j++) for (const u of [.25, .75]) Y.push([0, 1].map(k => L[j - 1][k] + (L[j][k] - L[j - 1][k]) * u)); Y.push(L.at(-1)); L = Y; }
+    pts = L.concat(L.slice(0, -1).reverse());
+  } else pts = arc(A, B, 1).concat(arc(B, A, 1).slice(1));
   const t0 = Date.UTC(year, 0, 1) / 1000 + i * 864e3;
-  return finish({ id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, mode, max: hv(A, B), stops: [{ n: place.n, p: B }], name: place.n, acts: [[t0, t0 + 1, mode]] }, pts.map((p, j) => [t0 + j * 60, p]));
+  return finish({ id: 'h' + i + '-' + Math.random().toString(36).slice(2, 7), a: t0, b: t0 + 864e2, hand: true, mode, via, max: hv(A, B), stops: [{ n: place.n, p: B }], name: place.n, acts: [[t0, t0 + 1, mode]] }, pts.map((p, j) => [t0 + j * 60, p]));
 }

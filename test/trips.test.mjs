@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readTimeline, years, homes, findTrips, legs, hv, defaultYear } from '../trips.js';
+import { readTimeline, years, homes, findTrips, legs, hv, defaultYear, handTrip } from '../trips.js';
 import { places, AT, HOUR, DAY, START, story, android, iphone, takeout, records } from '../fixtures/make.mjs';
 
 const run = (files, year = 2025) => {
@@ -154,4 +154,13 @@ test('an unrecorded flight is found when stays have only a visit, no points', ()
 test('a drive with a gap in tracking stays a road trip', () => {
   const r = run(android(story().stay(48).move(AT.vijayawada, 4, null, { track: false }).stay(30).move(AT.home, 4, null, { track: false }).stay(48)));
   assert.deepEqual(r.trips.map(t => legs(t)), [['Road', 'Road']]);
+});
+
+test('a typed trip goes through its via town, there and back', () => {
+  const home = { name: 'Chennai', city: [13.0878, 80.2785] }, vizag = { n: 'Visakhapatnam', p: AT.vizag };
+  const t = handTrip(0, 2026, home, vizag, 'Train', [AT.vijayawada]);
+  const near = part => Math.min(...part.map(p => hv(p, AT.vijayawada)));
+  assert.ok(near(t.p.slice(0, t.far)) < 20, 'on the way there');
+  assert.ok(near(t.p.slice(t.far)) < 20, 'on the way back');
+  assert.ok(t.km > handTrip(0, 2026, home, vizag, 'Train').km);
 });
