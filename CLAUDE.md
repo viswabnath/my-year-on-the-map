@@ -19,7 +19,7 @@ Spinning globe, zoom to the home town, one colour per trip, moving train/car/pla
 ## Product
 
 Name: "My year on the map". Made by OneMark, Kakinada, Andhra Pradesh (https://onemark.co.in/, https://www.instagram.com/onemark.digi).
-OneMark is a unit of Sintry Creative Technologies Private Limited. The white logo (onemark-mark-white.png) is faded on every video frame above the map credits, with the company name under it as readable text (`watermark` in film.js); the website header and footer use the same pair; the logo is introduced by "Video made with the help of", and the closing map also says "Follow @onemark.digi".
+OneMark is a unit of Sintry Creative Technologies Private Limited. The white logo (onemark-mark-white.png) is faded on every video frame above the map credits, with the company name under it as readable text (`watermark` in film.js); the website footer uses the same pair, and the header shows the logo alone; the logo is introduced by "Video made with the help of", and the closing map also says "Follow @onemark.digi".
 
 ## Working here
 
